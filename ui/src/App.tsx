@@ -211,128 +211,228 @@ function App() {
     }
   };
 
+  const [currentView, setCurrentView] = useState<'home' | 'devices' | 'control' | 'health'>('home');
+  const [swipeStartX, setSwipeStartX] = useState(0);
+
+  // 手势滑动处理
+  const handleTouchStart = (e: React.TouchEvent) => {
+    setSwipeStartX(e.touches[0].clientX);
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    const swipeEndX = e.changedTouches[0].clientX;
+    const swipeDistance = swipeStartX - swipeEndX;
+    
+    if (Math.abs(swipeDistance) > 50) {
+      if (swipeDistance > 0) {
+        // 向左滑动 - 下一页
+        const views = ['home', 'devices', 'control', 'health'] as const;
+        const currentIndex = views.indexOf(currentView);
+        const nextIndex = (currentIndex + 1) % views.length;
+        setCurrentView(views[nextIndex]);
+      } else {
+        // 向右滑动 - 上一页
+        const views = ['home', 'devices', 'control', 'health'] as const;
+        const currentIndex = views.indexOf(currentView);
+        const prevIndex = currentIndex === 0 ? views.length - 1 : currentIndex - 1;
+        setCurrentView(views[prevIndex]);
+      }
+    }
+  };
+
+  const renderHomeView = () => (
+    <div className="watch-view home-view">
+      <div className="watch-header">
+        <div className="time-display">{new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</div>
+        <div className="app-title">MiHA</div>
+      </div>
+      
+      <div className="quick-stats">
+        <div className="stat-item">
+          <span className="stat-icon">💡</span>
+          <span className="stat-value">{devices.filter(d => d.type === 'light' && d.status).length}/{devices.filter(d => d.type === 'light').length}</span>
+        </div>
+        <div className="stat-item">
+          <span className="stat-icon">🌡️</span>
+          <span className="stat-value">{devices.find(d => d.type === 'sensor')?.value}°C</span>
+        </div>
+        <div className="stat-item">
+          <span className="stat-icon">⏰</span>
+          <span className="stat-value">{healthReminders.sittingTime}m</span>
+        </div>
+      </div>
+
+      <div className="navigation-grid">
+        <button className="nav-card" onClick={() => setCurrentView('devices')}>
+          <span className="nav-icon">🏠</span>
+          <span className="nav-label">设备</span>
+        </button>
+        <button className="nav-card" onClick={() => setCurrentView('control')}>
+          <span className="nav-icon">🎤</span>
+          <span className="nav-label">控制</span>
+        </button>
+        <button className="nav-card" onClick={() => setCurrentView('health')}>
+          <span className="nav-icon">❤️</span>
+          <span className="nav-label">健康</span>
+        </button>
+      </div>
+
+      {lastCommand && (
+        <div className="last-command">
+          <span className="command-text">{lastCommand}</span>
+        </div>
+      )}
+    </div>
+  );
+
+  const renderDevicesView = () => (
+    <div className="watch-view devices-view">
+      <div className="view-header">
+        <button className="back-btn" onClick={() => setCurrentView('home')}>‹</button>
+        <h2>设备控制</h2>
+      </div>
+      
+      <div className="device-list">
+        {devices.map(device => (
+          <div 
+            key={device.id} 
+            className={`device-item ${device.status ? 'active' : 'inactive'}`}
+            onClick={() => device.type !== 'sensor' && toggleDevice(device.id)}
+          >
+            <div className="device-info">
+              <span className="device-icon">
+                {device.type === 'light' && '💡'}
+                {device.type === 'media' && '🎵'}
+                {device.type === 'sensor' && '🌡️'}
+              </span>
+              <div className="device-details">
+                <span className="device-name">{device.name}</span>
+                {device.value && <span className="device-value">{device.value}{device.type === 'sensor' ? '°C' : '%'}</span>}
+              </div>
+            </div>
+            <div className={`device-toggle ${device.status ? 'on' : 'off'}`}>
+              {device.type !== 'sensor' && (device.status ? '●' : '○')}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  const renderControlView = () => (
+    <div className="watch-view control-view">
+      <div className="view-header">
+        <button className="back-btn" onClick={() => setCurrentView('home')}>‹</button>
+        <h2>智能控制</h2>
+      </div>
+      
+      <div className="control-options">
+        <div className="control-card">
+          <div className="control-header">
+            <span className="control-icon">🎤</span>
+            <span className="control-title">语音控制</span>
+          </div>
+          <button 
+            onClick={isListening ? stopVoiceRecognition : startVoiceRecognition}
+            className={`control-btn ${isListening ? 'active' : ''}`}
+          >
+            {isListening ? '停止' : '开始'}
+          </button>
+        </div>
+
+        <div className="control-card">
+          <div className="control-header">
+            <span className="control-icon">👋</span>
+            <span className="control-title">手势检测</span>
+          </div>
+          <button 
+            onClick={() => setGestureDetection(!gestureDetection)}
+            className={`control-btn ${gestureDetection ? 'active' : ''}`}
+          >
+            {gestureDetection ? '关闭' : '开启'}
+          </button>
+        </div>
+
+        <div className="gesture-shortcuts">
+          <button onClick={() => simulateGesture('snap')} className="gesture-btn">
+            👆 响指
+          </button>
+          <button onClick={() => simulateGesture('nod')} className="gesture-btn">
+            ✅ 点头
+          </button>
+          <button onClick={() => simulateGesture('shake')} className="gesture-btn">
+            ❌ 摇头
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderHealthView = () => (
+    <div className="watch-view health-view">
+      <div className="view-header">
+        <button className="back-btn" onClick={() => setCurrentView('home')}>‹</button>
+        <h2>健康监测</h2>
+      </div>
+      
+      <div className="health-cards">
+        <div className="health-card">
+          <div className="health-metric">
+            <span className="metric-icon">⏰</span>
+            <div className="metric-info">
+              <span className="metric-value">{healthReminders.sittingTime}</span>
+              <span className="metric-unit">分钟</span>
+            </div>
+          </div>
+          <span className="metric-label">久坐时间</span>
+          <button 
+            onClick={() => triggerHealthReminder('sitting')}
+            className="health-btn"
+          >
+            重置
+          </button>
+        </div>
+
+        <div className="health-card">
+          <div className="health-metric">
+            <span className="metric-icon">🧼</span>
+            <div className="metric-info">
+              <span className="metric-value">{healthReminders.lastWashHands}</span>
+            </div>
+          </div>
+          <span className="metric-label">上次洗手</span>
+          <button 
+            onClick={() => triggerHealthReminder('wash_hands')}
+            className="health-btn"
+          >
+            提醒
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="smart-home-container">
-      <header className="app-header">
-        <h1>🏠 MiHA 智能家居控制系统</h1>
-        <p>多模态交互 • 跨端控制 • 健康提醒</p>
-      </header>
-
-      <div className="main-content">
-        {/* 设备控制面板 */}
-        <section className="device-panel">
-          <h2>设备控制</h2>
-          <div className="device-grid">
-            {devices.map(device => (
-              <div 
-                key={device.id} 
-                className={`device-card ${device.status ? 'active' : 'inactive'} ${device.type}`}
-                onClick={() => device.type !== 'sensor' && toggleDevice(device.id)}
-                style={{ cursor: device.type !== 'sensor' ? 'pointer' : 'default' }}
-              >
-                <div className="device-icon">
-                  {device.type === 'light' && '💡'}
-                  {device.type === 'media' && '🎵'}
-                  {device.type === 'sensor' && '🌡️'}
-                </div>
-                <h3>{device.name}</h3>
-                {device.value && <p className="device-value">{device.value}{device.type === 'sensor' ? '°C' : '%'}</p>}
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* 多模态控制 */}
-        <section className="multimodal-control">
-          <h2>多模态控制</h2>
-          
-          {/* 语音控制 */}
-          <div className="control-section">
-            <h3>🎤 语音控制</h3>
-            <div className="voice-controls">
-              <button 
-                onClick={isListening ? stopVoiceRecognition : startVoiceRecognition}
-                className={`voice-btn ${isListening ? 'listening' : ''}`}
-              >
-                {isListening ? '停止听取' : '开始语音控制'}
-              </button>
-              <p className="voice-status">
-                {isListening ? '🔴 正在监听...' : '⚪ 语音识别已停止'}
-              </p>
-            </div>
-          </div>
-
-          {/* 手势控制 */}
-          <div className="control-section">
-            <h3>👋 手势控制</h3>
-            <div className="gesture-controls">
-              <button 
-                onClick={() => setGestureDetection(!gestureDetection)}
-                className={`gesture-btn ${gestureDetection ? 'active' : ''}`}
-              >
-                {gestureDetection ? '停止手势检测' : '启动手势检测'}
-              </button>
-              <div className="gesture-buttons">
-                <button onClick={() => simulateGesture('snap')} className="gesture-action">
-                  👆 打响指
-                </button>
-                <button onClick={() => simulateGesture('nod')} className="gesture-action">
-                  ✅ 点头
-                </button>
-                <button onClick={() => simulateGesture('shake')} className="gesture-action">
-                  ❌ 摇头
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* 摄像头预览 */}
-          {gestureDetection && (
-            <div className="camera-section">
-              <h3>📹 摄像头预览</h3>
-              <video 
-                ref={videoRef} 
-                autoPlay 
-                muted 
-                className="camera-preview"
-              />
-              <canvas ref={canvasRef} style={{ display: 'none' }} />
-            </div>
-          )}
-        </section>
-
-        {/* 健康提醒 */}
-        <section className="health-section">
-          <h2>健康提醒</h2>
-          <div className="health-stats">
-            <div className="health-item">
-              <span>⏰ 久坐时间: {healthReminders.sittingTime} 分钟</span>
-              <button 
-                onClick={() => triggerHealthReminder('sitting')}
-                className="reminder-btn"
-              >
-                久坐提醒
-              </button>
-            </div>
-            <div className="health-item">
-              <span>🧼 上次洗手: {healthReminders.lastWashHands}</span>
-              <button 
-                onClick={() => triggerHealthReminder('wash_hands')}
-                className="reminder-btn"
-              >
-                洗手提醒
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {/* 命令历史 */}
-        <section className="command-history">
-          <h2>最近指令</h2>
-          <div className="command-display">
-            {lastCommand || '暂无指令'}
-          </div>
-        </section>
+    <div 
+      className="smartwatch-container"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
+      <div className="watch-screen">
+        {currentView === 'home' && renderHomeView()}
+        {currentView === 'devices' && renderDevicesView()}
+        {currentView === 'control' && renderControlView()}
+        {currentView === 'health' && renderHealthView()}
+        
+        <div className="page-indicator">
+          {['home', 'devices', 'control', 'health'].map((view, index) => (
+            <div 
+              key={view}
+              className={`indicator-dot ${currentView === view ? 'active' : ''}`}
+              onClick={() => setCurrentView(view as any)}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );
