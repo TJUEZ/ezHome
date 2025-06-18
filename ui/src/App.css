@@ -18,12 +18,12 @@ body {
 
 /* 智能手表容器 */
 .smartwatch-container {
-  width: 100vw;
-  height: 100vh;
   display: flex;
-  align-items: center;
   justify-content: center;
-  background: radial-gradient(circle, #1a1a1a 0%, #000 70%);
+  align-items: center;
+  min-height: 100vh;
+  background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+  padding: 20px;
 }
 
 /* 手表屏幕 */
@@ -31,30 +31,226 @@ body {
   width: 320px;
   height: 320px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
-  border: 8px solid #333;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: 8px solid #2c3e50;
   box-shadow: 
-    0 0 30px rgba(0, 0, 0, 0.8),
+    0 0 30px rgba(0, 0, 0, 0.3),
     inset 0 0 20px rgba(255, 255, 255, 0.1);
-  position: relative;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
+  padding: 25px;
+  position: relative;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 /* 手表视图通用样式 */
 .watch-view {
   width: 100%;
-  height: 100%;
+  min-height: 100%;
   padding: 20px;
   display: flex;
   flex-direction: column;
   position: relative;
+  touch-action: pan-y;
 }
 
 /* 主页视图 */
 .home-view {
   text-align: center;
+}
+
+/* 时间显示 */
+.time-display {
+  font-size: 24px;
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 10px;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+/* 应用标题 */
+.app-title {
+  margin-bottom: 15px;
+}
+
+.app-title h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0 0 4px 0;
+  color: #fff;
+}
+
+.app-title p {
+  font-size: 11px;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* 语音手势状态 */
+.voice-gesture-status {
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.status-indicator {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  min-width: 60px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.status-indicator:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: scale(1.05);
+}
+
+.status-indicator.active {
+  background: rgba(76, 175, 80, 0.2);
+  border-color: rgba(76, 175, 80, 0.4);
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(76, 175, 80, 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(76, 175, 80, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(76, 175, 80, 0);
+  }
+}
+
+/* 状态视图样式 */
+.status-section {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  overflow-y: auto;
+}
+
+.status-category {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.category-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  margin: 0 0 8px 0;
+  text-align: center;
+}
+
+.status-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 6px;
+  padding: 4px 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 6px;
+}
+
+.status-info.error {
+  background: rgba(244, 67, 54, 0.2);
+  border: 1px solid rgba(244, 67, 54, 0.3);
+}
+
+.info-label {
+  font-size: 9px;
+  color: rgba(255, 255, 255, 0.7);
+  font-weight: 500;
+}
+
+.info-value {
+  font-size: 9px;
+  color: #fff;
+  font-weight: 600;
+  text-align: right;
+  flex: 1;
+  margin-left: 8px;
+}
+
+/* 设置视图样式 */
+.settings-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.setting-item {
+  display: flex;
+  align-items: center;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.setting-item:hover {
+  background: rgba(255, 255, 255, 0.15);
+  transform: scale(1.02);
+}
+
+.setting-icon {
+  font-size: 16px;
+  margin-right: 10px;
+  width: 20px;
+  text-align: center;
+}
+
+.setting-name {
+  flex: 1;
+  font-size: 11px;
+  font-weight: 500;
+  color: #fff;
+}
+
+.setting-value {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.7);
+  font-weight: 600;
+}
+
+.indicator-icon {
+  font-size: 16px;
+}
+
+.indicator-text {
+  font-size: 9px;
+  font-weight: 500;
+  color: #fff;
+}
+
+/* 命令反馈 */
+.command-feedback {
+  margin-top: auto;
+  padding: 8px 0;
+}
+
+.feedback-text {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.8);
+  min-height: 12px;
 }
 
 .watch-header {
@@ -97,6 +293,228 @@ body {
   font-size: 12px;
   font-weight: 600;
   color: #fff;
+}
+
+/* 主控制区域 */
+.main-controls {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.control-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+  max-width: 180px;
+}
+
+.control-btn {
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 10px;
+  padding: 10px 6px;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(10px);
+  min-height: 50px;
+}
+
+.control-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: scale(1.05);
+}
+
+.btn-icon {
+  font-size: 16px;
+}
+
+.btn-text {
+  font-size: 9px;
+  font-weight: 500;
+}
+
+/* 状态栏 */
+.status-bar {
+  margin-top: auto;
+  text-align: center;
+  padding: 8px 0;
+}
+
+.status-text {
+  font-size: 10px;
+  color: #aaa;
+  opacity: 0.8;
+}
+
+/* 视图头部 */
+.view-header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 20px;
+  padding: 0 5px;
+}
+
+.back-btn {
+  background: none;
+  border: none;
+  color: #64b5f6;
+  font-size: 24px;
+  cursor: pointer;
+  padding: 0;
+  margin-right: 10px;
+}
+
+.view-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+  margin: 0;
+}
+
+/* 设备控制 */
+.device-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: 20px;
+}
+
+.device-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  padding: 12px;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.device-btn.active {
+  background: rgba(100, 181, 246, 0.3);
+  border-color: #64b5f6;
+}
+
+.device-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.device-icon {
+  font-size: 16px;
+  width: 20px;
+  text-align: center;
+}
+
+.device-name {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.device-status {
+  font-size: 10px;
+  color: #aaa;
+}
+
+/* 场景控制 */
+.scene-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: 20px;
+}
+
+.scene-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  padding: 16px;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.scene-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: translateY(-2px);
+}
+
+.scene-icon {
+  font-size: 18px;
+}
+
+.scene-name {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* 健康统计 */
+.health-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.health-item {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.health-icon {
+  font-size: 16px;
+}
+
+.health-data {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.health-value {
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.health-unit {
+  font-size: 10px;
+  color: #aaa;
+}
+
+.health-reminder {
+  background: rgba(255, 193, 7, 0.2);
+  border: 1px solid rgba(255, 193, 7, 0.3);
+  border-radius: 8px;
+  padding: 10px;
+  text-align: center;
+}
+
+.health-reminder p {
+  font-size: 10px;
+  color: #ffc107;
+  margin: 0;
 }
 
 /* 导航网格 */
@@ -295,6 +713,56 @@ body {
   color: #000;
 }
 
+.gesture-camera {
+  margin: 12px 0;
+  padding: 8px;
+  background: rgba(0, 0, 0, 0.3);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.error-message {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: rgba(244, 67, 54, 0.2);
+  border: 1px solid #f44336;
+  border-radius: 8px;
+  color: #f44336;
+  font-size: 11px;
+  margin: 8px 0;
+}
+
+.error-dismiss {
+  background: none;
+  border: none;
+  color: #f44336;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 0;
+  margin-left: 8px;
+}
+
+.gesture-shortcuts {
+  margin-top: 12px;
+}
+
+.shortcuts-header {
+  text-align: center;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.shortcuts-header span {
+  background: rgba(255, 255, 255, 0.1);
+  padding: 2px 8px;
+  border-radius: 12px;
+}
+
 .gesture-shortcuts {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -303,19 +771,30 @@ body {
 }
 
 .gesture-btn {
+  padding: 6px 4px;
   background: rgba(255, 255, 255, 0.1);
-  border: none;
+  border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 8px;
-  padding: 8px 4px;
-  color: #fff;
-  font-size: 9px;
+  color: white;
+  font-size: 10px;
   cursor: pointer;
   transition: all 0.2s ease;
   text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
 }
 
 .gesture-btn:hover {
   background: rgba(255, 255, 255, 0.2);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.gesture-btn:active {
+  transform: translateY(0);
+  background: rgba(255, 255, 255, 0.3);
 }
 
 /* 健康视图 */

@@ -133,14 +133,78 @@ fn process_gesture(
     
     let result = match gesture_type.as_str() {
         "snap" => {
-            // 打响指 - 切换主灯
+            // 响指 - 切换主灯
             let control_result = control_device(
                 "1".to_string(),
                 "toggle".to_string(),
                 devices,
                 history,
             );
-            format!("手势识别: 打响指 (置信度: {:.2}) - {}", confidence, control_result.unwrap_or("操作失败".to_string()))
+            format!("手势识别: 响指 (置信度: {:.2}) - {}", confidence, control_result.unwrap_or("操作失败".to_string()))
+        },
+        "open_palm" => {
+            // 张开手掌 - 开启所有设备
+            let mut devices_map = devices.lock().unwrap();
+            let mut count = 0;
+            for (_, device) in devices_map.iter_mut() {
+                if device.device_type != "sensor" {
+                    device.status = true;
+                    device.last_updated = timestamp;
+                    count += 1;
+                }
+            }
+            let mut command_history = history.lock().unwrap();
+            let result = format!("手势识别: 张开手掌 (置信度: {:.2}) - 已开启{}个设备", confidence, count);
+            command_history.push(CommandLog {
+                timestamp,
+                command_type: "gesture".to_string(),
+                command: format!("{}_{}_{}", gesture_type, confidence, timestamp),
+                result: result.clone(),
+            });
+            result
+        },
+        "fist" => {
+            // 握拳 - 关闭所有设备
+            let mut devices_map = devices.lock().unwrap();
+            let mut count = 0;
+            for (_, device) in devices_map.iter_mut() {
+                if device.device_type != "sensor" {
+                    device.status = false;
+                    device.last_updated = timestamp;
+                    count += 1;
+                }
+            }
+            let mut command_history = history.lock().unwrap();
+            let result = format!("手势识别: 握拳 (置信度: {:.2}) - 已关闭{}个设备", confidence, count);
+            command_history.push(CommandLog {
+                timestamp,
+                command_type: "gesture".to_string(),
+                command: format!("{}_{}_{}", gesture_type, confidence, timestamp),
+                result: result.clone(),
+            });
+            result
+        },
+        "thumbs_up" => {
+            // 竖拇指 - 切换音响
+            let control_result = control_device(
+                "3".to_string(),
+                "toggle".to_string(),
+                devices,
+                history,
+            );
+            format!("手势识别: 竖拇指 (置信度: {:.2}) - {}", confidence, control_result.unwrap_or("操作失败".to_string()))
+        },
+        "peace" => {
+            // V字手势 - 切换模式
+            let mut command_history = history.lock().unwrap();
+            let result = format!("手势识别: V字手势 (置信度: {:.2}) - 模式切换", confidence);
+            command_history.push(CommandLog {
+                timestamp,
+                command_type: "gesture".to_string(),
+                command: format!("{}_{}_{}", gesture_type, confidence, timestamp),
+                result: result.clone(),
+            });
+            result
         },
         "nod" => {
             let mut command_history = history.lock().unwrap();
@@ -166,7 +230,7 @@ fn process_gesture(
         },
         "wave" => {
             let mut command_history = history.lock().unwrap();
-            let result = format!("手势识别: 挥手 (置信度: {:.2}) - 系统已激活", confidence);
+            let result = format!("手势识别: 挥手 (置信度: {:.2}) - 健康提醒已重置", confidence);
             command_history.push(CommandLog {
                 timestamp,
                 command_type: "gesture".to_string(),

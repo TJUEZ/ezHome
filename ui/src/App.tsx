@@ -1,6 +1,29 @@
-import { useState, useRef, useEffect } from "react";
-import { invoke } from "@tauri-apps/api/tauri";
-import "./App.css";
+import React, { useState, useEffect, useRef } from 'react';
+import './App.css';
+import { invoke } from '@tauri-apps/api/tauri';
+// 使用Web Speech API进行语音识别
+
+// 声明Web Speech API类型
+declare global {
+  interface Window {
+    SpeechRecognition: any;
+    webkitSpeechRecognition: any;
+  }
+}
+
+interface SpeechRecognition extends EventTarget {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  start(): void;
+  stop(): void;
+  onresult: (event: any) => void;
+  onerror: (event: any) => void;
+  onend: () => void;
+}
+import { HandLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
+import * as tf from '@tensorflow/tfjs';
+import * as handpose from '@tensorflow-models/handpose';
 
 interface Device {
   id: string;
@@ -11,428 +34,511 @@ interface Device {
 }
 
 function App() {
-  const [devices, setDevices] = useState<Device[]>([
-    { id: '1', name: '客厅灯', type: 'light', status: false },
-    { id: '2', name: '卧室灯', type: 'light', status: false },
-    { id: '3', name: '音响系统', type: 'media', status: false, value: 50 },
-    { id: '4', name: '温度传感器', type: 'sensor', status: true, value: 23 }
-  ]);
-  
-  const [isListening, setIsListening] = useState(false);
-  const [gestureDetection, setGestureDetection] = useState(false);
+  const [deviceStatus, setDeviceStatus] = useState('未知');
+  const [voiceCommand, setVoiceCommand] = useState('');
+  const [gestureCommand, setGestureCommand] = useState('');
+  const [healthReminder, setHealthReminder] = useState('');
+  const [view, setView] = useState('home'); // 'home', 'devices', 'smart_control', 'health_monitoring'
   const [lastCommand, setLastCommand] = useState('');
-  const [healthReminders, setHealthReminders] = useState({
-    sittingTime: 0,
-    lastWashHands: new Date().toLocaleTimeString()
-  });
-  
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const recognitionRef = useRef<any>(null);
 
-  // 初始化摄像头
+  // 语音识别相关状态
+  const [recognition, setRecognition] = useState<SpeechRecognition | null>(null);
+  const [isListening, setIsListening] = useState(false);
+  const [transcript, setTranscript] = useState('');
+  const [isVoiceSupported, setIsVoiceSupported] = useState(false);
+
+  // 手势识别相关状态
+  const [handLandmarker, setHandLandmarker] = useState<HandLandmarker | null>(null);
+  const [handposeModel, setHandposeModel] = useState<handpose.HandPose | null>(null);
+  const [videoElement, setVideoElement] = useState<HTMLVideoElement | null>(null);
+  const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
+  const [gestureIntervalId, setGestureIntervalId] = useState<number | null>(null);
+
+  // 初始化语音识别
   useEffect(() => {
-    if (gestureDetection && videoRef.current) {
-      navigator.mediaDevices.getUserMedia({ video: true })
-        .then(stream => {
-          if (videoRef.current) {
-            videoRef.current.srcObject = stream;
-          }
-        })
-        .catch(err => console.error('摄像头访问失败:', err));
-    }
-  }, [gestureDetection]);
-
-  // 语音识别初始化
-  useEffect(() => {
-    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
-      const SpeechRecognition = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
-      recognitionRef.current = new SpeechRecognition();
-      recognitionRef.current.continuous = true;
-      recognitionRef.current.interimResults = true;
-      recognitionRef.current.lang = 'zh-CN';
+    const initVoiceRecognition = () => {
+      // 检查浏览器是否支持Web Speech API
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       
-      recognitionRef.current.onresult = (event: any) => {
-        const transcript = event.results[event.results.length - 1][0].transcript;
-        handleVoiceCommand(transcript);
-      };
-    }
-  }, []);
-
-  // 健康提醒定时器
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setHealthReminders(prev => ({
-        ...prev,
-        sittingTime: prev.sittingTime + 1
-      }));
-    }, 60000); // 每分钟更新
-
-    return () => clearInterval(timer);
-  }, []);
-
-  const toggleDevice = async (deviceId: string) => {
-    setDevices(prev => prev.map(device => 
-      device.id === deviceId 
-        ? { ...device, status: !device.status }
-        : device
-    ));
-    
-    try {
-      await invoke('control_device', { device_id: deviceId, action: 'toggle' });
-      setLastCommand(`设备 ${deviceId} 状态已切换`);
-    } catch (error) {
-      console.error('设备控制失败:', error);
-    }
-  };
-
-  const handleVoiceCommand = async (command: string) => {
-    setLastCommand(`语音指令: ${command}`);
-    
-    try {
-      // 调用后端的语音命令处理函数
-      const result = await invoke('process_voice_command', { command });
-      setLastCommand(`${result}`);
-      
-      // 根据语音指令识别目标设备并更新状态
-      let targetDeviceId = '';
-      let shouldTurnOn = false;
-      let shouldTurnOff = false;
-      let shouldToggle = false;
-      
-      // 识别设备
-      if (command.includes('客厅灯')) {
-        targetDeviceId = '1';
-      } else if (command.includes('卧室灯')) {
-        targetDeviceId = '2';
-      } else if (command.includes('音响') || command.includes('音乐')) {
-        targetDeviceId = '3';
-      } else if (command.includes('灯')) {
-        targetDeviceId = '1'; // 默认为客厅灯
-      }
-      
-      // 识别操作类型
-      if (command.includes('打开') || command.includes('开灯') || (command.includes('开') && command.includes('灯'))) {
-        shouldTurnOn = true;
-      } else if (command.includes('关闭') || command.includes('关灯') || (command.includes('关') && command.includes('灯'))) {
-        shouldTurnOff = true;
-      } else if (command.includes('播放') || command.includes('音乐')) {
-        shouldToggle = true;
-      }
-      
-      // 更新设备状态
-      if (targetDeviceId && (shouldTurnOn || shouldTurnOff || shouldToggle)) {
-        setDevices(prev => prev.map(device => {
-          if (device.id === targetDeviceId) {
-            if (shouldTurnOn) {
-              return { ...device, status: true };
-            } else if (shouldTurnOff) {
-              return { ...device, status: false };
-            } else if (shouldToggle) {
-              return { ...device, status: !device.status };
+      if (SpeechRecognition) {
+        const recognitionInstance = new SpeechRecognition();
+        
+        // 配置语音识别
+        recognitionInstance.continuous = true; // 持续监听
+        recognitionInstance.interimResults = true; // 显示临时结果
+        recognitionInstance.lang = 'zh-CN'; // 设置为中文
+        
+        // 监听识别结果
+        recognitionInstance.onresult = (event) => {
+          let finalTranscript = '';
+          let interimTranscript = '';
+          
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const transcript = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+              finalTranscript += transcript;
+            } else {
+              interimTranscript += transcript;
             }
           }
-          return device;
-        }));
-        
-        console.log(`设备状态更新: 设备${targetDeviceId}, 操作: ${shouldTurnOn ? '开启' : shouldTurnOff ? '关闭' : '切换'}`);
-      } else {
-        console.log('未能识别设备或操作类型:', { targetDeviceId, shouldTurnOn, shouldTurnOff, shouldToggle, command });
-      }
-    } catch (error) {
-      console.error('语音命令处理失败:', error);
-      setLastCommand(`语音命令处理失败: ${error}`);
-    }
-  };
-
-  const startVoiceRecognition = () => {
-    if (recognitionRef.current) {
-      setIsListening(true);
-      recognitionRef.current.start();
-    }
-  };
-
-  const stopVoiceRecognition = () => {
-    if (recognitionRef.current) {
-      setIsListening(false);
-      recognitionRef.current.stop();
-    }
-  };
-
-  const simulateGesture = async (gesture: string) => {
-    setLastCommand(`手势识别: ${gesture}`);
-    
-    try {
-      // 调用后端的手势识别处理函数
-      const result = await invoke('process_gesture', { 
-        gesture_type: gesture, 
-        confidence: 0.95 
-      });
-      setLastCommand(`${result}`);
-      
-      // 更新前端设备状态
-      switch (gesture) {
-        case 'snap':
-          // 打响指 - 切换主灯
-          const mainLight = devices.find(d => d.name === '客厅灯');
-          if (mainLight) {
-            setDevices(prev => prev.map(device => 
-              device.id === mainLight.id 
-                ? { ...device, status: !device.status }
-                : device
-            ));
+          
+          if (finalTranscript) {
+            setTranscript(finalTranscript);
+            setVoiceCommand(finalTranscript);
+            processVoiceCommand(finalTranscript);
           }
-          break;
-        case 'nod':
-        case 'shake':
-        case 'wave':
-          // 这些手势不需要更新设备状态，只记录日志
-          break;
+        };
+        
+        // 监听错误
+        recognitionInstance.onerror = (event) => {
+          console.error('语音识别错误:', event.error);
+          setIsListening(false);
+        };
+        
+        // 监听结束
+        recognitionInstance.onend = () => {
+          setIsListening(false);
+          // 如果需要持续监听，可以重新启动
+          if (isListening) {
+            setTimeout(() => {
+              recognitionInstance.start();
+            }, 100);
+          }
+        };
+        
+        setRecognition(recognitionInstance);
+        setIsVoiceSupported(true);
+        console.log('语音识别初始化成功');
+      } else {
+        console.error('浏览器不支持语音识别');
+        setIsVoiceSupported(false);
       }
+    };
+
+    initVoiceRecognition();
+  }, []);
+
+  // 处理语音命令
+  const processVoiceCommand = (command: string) => {
+    console.log('收到语音命令:', command);
+    
+    // 转换为小写便于匹配
+    const lowerCommand = command.toLowerCase();
+    
+    // 灯光控制命令
+    if (lowerCommand.includes('打开') && lowerCommand.includes('灯')) {
+      executeDeviceCommand('light', 'on', command);
+    } else if (lowerCommand.includes('关闭') && lowerCommand.includes('灯')) {
+      executeDeviceCommand('light', 'off', command);
+    }
+    // 空调控制命令
+    else if (lowerCommand.includes('打开') && lowerCommand.includes('空调')) {
+      executeDeviceCommand('air_conditioner', 'on', command);
+    } else if (lowerCommand.includes('关闭') && lowerCommand.includes('空调')) {
+      executeDeviceCommand('air_conditioner', 'off', command);
+    }
+    // 电视控制命令
+    else if (lowerCommand.includes('打开') && lowerCommand.includes('电视')) {
+      executeDeviceCommand('tv', 'on', command);
+    } else if (lowerCommand.includes('关闭') && lowerCommand.includes('电视')) {
+      executeDeviceCommand('tv', 'off', command);
+    }
+    // 场景模式命令
+    else if (lowerCommand.includes('回家模式')) {
+      executeSceneCommand('home_mode', command);
+    } else if (lowerCommand.includes('离家模式')) {
+      executeSceneCommand('away_mode', command);
+    } else if (lowerCommand.includes('睡眠模式')) {
+      executeSceneCommand('sleep_mode', command);
+    }
+    else {
+      console.log('未识别的语音命令:', command);
+    }
+  };
+
+  // 执行设备控制命令
+  const executeDeviceCommand = async (deviceType: string, action: string, originalCommand: string) => {
+    try {
+      console.log(`执行设备命令: ${deviceType} - ${action}`);
+      // 这里可以调用Tauri后端API
+      // await invoke('control_device', { deviceType, action });
+      
+      // 更新UI状态
+      const actionText = action === 'on' ? '已打开' : '已关闭';
+      const deviceName = getDeviceName(deviceType);
+      setDeviceStatus(`${deviceName}${actionText}`);
+      setLastCommand(`语音: ${originalCommand}`);
     } catch (error) {
-      console.error('手势识别处理失败:', error);
-      setLastCommand(`手势识别处理失败: ${error}`);
+      console.error('执行设备命令失败:', error);
     }
   };
 
-  const triggerHealthReminder = (type: string) => {
-    switch (type) {
-      case 'sitting':
-        alert('久坐提醒：您已坐了很长时间，建议起身活动一下！');
-        setHealthReminders(prev => ({ ...prev, sittingTime: 0 }));
-        break;
-      case 'wash_hands':
-        alert('洗手提醒：记得勤洗手，保持健康！');
-        setHealthReminders(prev => ({ 
-          ...prev, 
-          lastWashHands: new Date().toLocaleTimeString() 
-        }));
-        break;
+  // 执行场景命令
+  const executeSceneCommand = async (sceneType: string, originalCommand: string) => {
+    try {
+      console.log(`执行场景命令: ${sceneType}`);
+      // 这里可以调用Tauri后端API
+      // await invoke('execute_scene', { sceneType });
+      
+      // 更新UI状态
+      const sceneName = getSceneName(sceneType);
+      setDeviceStatus(`${sceneName}已激活`);
+      setLastCommand(`语音: ${originalCommand}`);
+    } catch (error) {
+      console.error('执行场景命令失败:', error);
     }
   };
 
-  const [currentView, setCurrentView] = useState<'home' | 'devices' | 'control' | 'health'>('home');
-  const [swipeStartX, setSwipeStartX] = useState(0);
+  // 获取设备名称
+  const getDeviceName = (deviceType: string) => {
+    const deviceNames: { [key: string]: string } = {
+      'light': '灯光',
+      'air_conditioner': '空调',
+      'tv': '电视',
+      'fan': '风扇'
+    };
+    return deviceNames[deviceType] || deviceType;
+  };
+
+  // 获取场景名称
+  const getSceneName = (sceneType: string) => {
+    const sceneNames: { [key: string]: string } = {
+      'home_mode': '回家模式',
+      'away_mode': '离家模式',
+      'sleep_mode': '睡眠模式',
+      'party_mode': '聚会模式'
+    };
+    return sceneNames[sceneType] || sceneType;
+  };
+
+  // 启动语音识别
+  const startListening = () => {
+    if (recognition && isVoiceSupported) {
+      try {
+        recognition.start();
+        setIsListening(true);
+        console.log('开始语音识别');
+      } catch (error) {
+        console.error('启动语音识别失败:', error);
+      }
+    }
+  };
+
+  // 停止语音识别
+  const stopListening = () => {
+    if (recognition) {
+      recognition.stop();
+      setIsListening(false);
+      console.log('停止语音识别');
+    }
+  };
+
+  // 切换语音识别状态
+  const toggleListening = () => {
+    if (isListening) {
+      stopListening();
+    } else {
+      startListening();
+    }
+  };
+
+  // 自动启动语音识别
+  useEffect(() => {
+    if (recognition && isVoiceSupported) {
+      // 延迟启动，确保组件完全加载
+      setTimeout(() => {
+        startListening();
+      }, 1000);
+    }
+  }, [recognition, isVoiceSupported]);
+
+  // 初始化手势识别
+  useEffect(() => {
+    const initHandGestureRecognition = async () => {
+      try {
+        // 加载MediaPipe HandLandmarker模型
+        const vision = await FilesetResolver.forVisionTasks(
+          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm'
+        );
+        const landmarker = await HandLandmarker.create(vision, {
+          baseOptions: {
+            modelAssetPath: `https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker.task/v1/hand_landmarker.task`,
+            delegate: 'GPU'
+          },
+          runningMode: 'VIDEO',
+          numHands: 2
+        });
+        setHandLandmarker(landmarker);
+
+        // 加载TensorFlow.js Handpose模型
+        await tf.setBackend('webgl');
+        const model = await handpose.load();
+        setHandposeModel(model);
+
+        console.log('手势识别初始化成功');
+      } catch (error) {
+        console.error('手势识别初始化失败:', error);
+      }
+    };
+
+    initHandGestureRecognition();
+  }, []);
+
+  // 处理语音命令
+  const handleVoiceCommand = async (command: string) => {
+    setVoiceCommand(command);
+    setLastCommand(`语音命令: ${command}`);
+    // 根据语音命令执行相应操作
+    if (command.includes('打开设备')) {
+      setDeviceStatus('设备已打开');
+      await invoke('open_device');
+    } else if (command.includes('关闭设备')) {
+      setDeviceStatus('设备已关闭');
+      await invoke('close_device');
+    } else if (command.includes('调整温度')) {
+      setDeviceStatus('温度已调整');
+      await invoke('adjust_temperature', { value: 25 });
+    }
+  };
+
+  // 处理手势命令
+  const handleGestureCommand = async (gesture: string) => {
+    setGestureCommand(gesture);
+    setLastCommand(`手势命令: ${gesture}`);
+    // 根据手势命令执行相应操作
+    if (gesture === 'open_device_gesture') {
+      setDeviceStatus('设备已打开 (手势)');
+      await invoke('open_device');
+    } else if (gesture === 'close_device_gesture') {
+      setDeviceStatus('设备已关闭 (手势)');
+      await invoke('close_device');
+    }
+  };
+
+  // 模拟手势识别 (用于演示)
+  const simulateGesture = (gesture: string) => {
+    handleGestureCommand(gesture);
+  };
+
+  // 触发健康提醒
+  const triggerHealthReminder = () => {
+    const reminder = '长时间未活动，请起身活动一下！';
+    setHealthReminder(reminder);
+    setLastCommand(`健康提醒: ${reminder}`);
+    // 可以通过Tauri发送通知
+    invoke('show_notification', { title: '健康提醒', body: reminder });
+  };
+
+  // 视图切换
+  const navigateTo = (targetView: string) => {
+    setView(targetView);
+  };
 
   // 手势滑动处理
-  const handleTouchStart = (e: React.TouchEvent) => {
-    setSwipeStartX(e.touches[0].clientX);
-  };
-
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    const swipeEndX = e.changedTouches[0].clientX;
-    const swipeDistance = swipeStartX - swipeEndX;
+  const handleGestureSwipe = (direction: 'left' | 'right') => {
+    const views = ['home', 'devices', 'scenes', 'status', 'settings'];
+    const currentIndex = views.indexOf(view);
     
-    if (Math.abs(swipeDistance) > 50) {
-      if (swipeDistance > 0) {
-        // 向左滑动 - 下一页
-        const views = ['home', 'devices', 'control', 'health'] as const;
-        const currentIndex = views.indexOf(currentView);
-        const nextIndex = (currentIndex + 1) % views.length;
-        setCurrentView(views[nextIndex]);
-      } else {
-        // 向右滑动 - 上一页
-        const views = ['home', 'devices', 'control', 'health'] as const;
-        const currentIndex = views.indexOf(currentView);
-        const prevIndex = currentIndex === 0 ? views.length - 1 : currentIndex - 1;
-        setCurrentView(views[prevIndex]);
-      }
+    if (direction === 'left') {
+      const nextIndex = (currentIndex + 1) % views.length;
+      navigateTo(views[nextIndex]);
+    } else {
+      const prevIndex = (currentIndex - 1 + views.length) % views.length;
+      navigateTo(views[prevIndex]);
     }
   };
 
-  const renderHomeView = () => (
-    <div className="watch-view home-view">
-      <div className="watch-header">
-        <div className="time-display">{new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</div>
-        <div className="app-title">MiHA</div>
-      </div>
-      
-      <div className="quick-stats">
-        <div className="stat-item">
-          <span className="stat-icon">💡</span>
-          <span className="stat-value">{devices.filter(d => d.type === 'light' && d.status).length}/{devices.filter(d => d.type === 'light').length}</span>
+  // 渲染主页视图
+  const renderHomeView = () => {
+    const currentTime = new Date().toLocaleTimeString('zh-CN', { 
+      hour: '2-digit', 
+      minute: '2-digit' 
+    });
+    
+    return (
+      <div className="watch-view home-view">
+        <div className="time-display">
+          {currentTime}
         </div>
-        <div className="stat-item">
-          <span className="stat-icon">🌡️</span>
-          <span className="stat-value">{devices.find(d => d.type === 'sensor')?.value}°C</span>
-        </div>
-        <div className="stat-item">
-          <span className="stat-icon">⏰</span>
-          <span className="stat-value">{healthReminders.sittingTime}m</span>
-        </div>
-      </div>
+        
 
-      <div className="navigation-grid">
-        <button className="nav-card" onClick={() => setCurrentView('devices')}>
-          <span className="nav-icon">🏠</span>
-          <span className="nav-label">设备</span>
-        </button>
-        <button className="nav-card" onClick={() => setCurrentView('control')}>
-          <span className="nav-icon">🎤</span>
-          <span className="nav-label">控制</span>
-        </button>
-        <button className="nav-card" onClick={() => setCurrentView('health')}>
-          <span className="nav-icon">❤️</span>
-          <span className="nav-label">健康</span>
-        </button>
-      </div>
-
-      {lastCommand && (
-        <div className="last-command">
-          <span className="command-text">{lastCommand}</span>
+        
+        <div className="main-controls">
+          <div className="control-grid">
+            <button className="control-btn" onClick={() => navigateTo('devices')}>
+              <span className="btn-icon">⚡</span>
+              <span className="btn-text">设备</span>
+            </button>
+            <button className="control-btn" onClick={() => navigateTo('scenes')}>
+              <span className="btn-icon">🎛️</span>
+              <span className="btn-text">场景</span>
+            </button>
+            <button className="control-btn" onClick={() => navigateTo('status')}>
+              <span className="btn-icon">📊</span>
+              <span className="btn-text">状态</span>
+            </button>
+            <button className="control-btn" onClick={() => navigateTo('settings')}>
+              <span className="btn-icon">⚙️</span>
+              <span className="btn-text">设置</span>
+            </button>
+          </div>
         </div>
-      )}
-    </div>
-  );
+      </div>
+    );
+  };
 
+  // 渲染设备控制视图
   const renderDevicesView = () => (
-    <div className="watch-view devices-view">
+    <div className="watch-view">
       <div className="view-header">
-        <button className="back-btn" onClick={() => setCurrentView('home')}>‹</button>
-        <h2>设备控制</h2>
+        <button className="back-btn" onClick={() => navigateTo('home')}>‹</button>
+        <h3 className="view-title">设备控制</h3>
       </div>
-      
-      <div className="device-list">
-        {devices.map(device => (
-          <div 
-            key={device.id} 
-            className={`device-item ${device.status ? 'active' : 'inactive'}`}
-            onClick={() => device.type !== 'sensor' && toggleDevice(device.id)}
-          >
-            <div className="device-info">
-              <span className="device-icon">
-                {device.type === 'light' && '💡'}
-                {device.type === 'media' && '🎵'}
-                {device.type === 'sensor' && '🌡️'}
-              </span>
-              <div className="device-details">
-                <span className="device-name">{device.name}</span>
-                {device.value && <span className="device-value">{device.value}{device.type === 'sensor' ? '°C' : '%'}</span>}
-              </div>
-            </div>
-            <div className={`device-toggle ${device.status ? 'on' : 'off'}`}>
-              {device.type !== 'sensor' && (device.status ? '●' : '○')}
-            </div>
-          </div>
-        ))}
+      <div className="device-controls">
+        <button className="device-btn active" onClick={() => handleVoiceCommand('打开设备')}>
+          <span className="device-icon">💡</span>
+          <span className="device-name">智能灯</span>
+          <span className="device-status">开启</span>
+        </button>
+        <button className="device-btn" onClick={() => handleVoiceCommand('关闭设备')}>
+          <span className="device-icon">📺</span>
+          <span className="device-name">电视</span>
+          <span className="device-status">关闭</span>
+        </button>
+        <button className="device-btn">
+          <span className="device-icon">❄️</span>
+          <span className="device-name">空调</span>
+          <span className="device-status">26°C</span>
+        </button>
       </div>
     </div>
   );
 
-  const renderControlView = () => (
-    <div className="watch-view control-view">
+  // 渲染场景控制视图
+  const renderScenesView = () => (
+    <div className="watch-view">
       <div className="view-header">
-        <button className="back-btn" onClick={() => setCurrentView('home')}>‹</button>
-        <h2>智能控制</h2>
+        <button className="back-btn" onClick={() => navigateTo('home')}>‹</button>
+        <h3 className="view-title">场景控制</h3>
       </div>
-      
-      <div className="control-options">
-        <div className="control-card">
-          <div className="control-header">
-            <span className="control-icon">🎤</span>
-            <span className="control-title">语音控制</span>
-          </div>
-          <button 
-            onClick={isListening ? stopVoiceRecognition : startVoiceRecognition}
-            className={`control-btn ${isListening ? 'active' : ''}`}
-          >
-            {isListening ? '停止' : '开始'}
-          </button>
-        </div>
-
-        <div className="control-card">
-          <div className="control-header">
-            <span className="control-icon">👋</span>
-            <span className="control-title">手势检测</span>
-          </div>
-          <button 
-            onClick={() => setGestureDetection(!gestureDetection)}
-            className={`control-btn ${gestureDetection ? 'active' : ''}`}
-          >
-            {gestureDetection ? '关闭' : '开启'}
-          </button>
-        </div>
-
-        <div className="gesture-shortcuts">
-          <button onClick={() => simulateGesture('snap')} className="gesture-btn">
-            👆 响指
-          </button>
-          <button onClick={() => simulateGesture('nod')} className="gesture-btn">
-            ✅ 点头
-          </button>
-          <button onClick={() => simulateGesture('shake')} className="gesture-btn">
-            ❌ 摇头
-          </button>
-        </div>
+      <div className="scene-controls">
+        <button className="scene-btn" onClick={() => executeSceneCommand('起床模式')}>
+          <span className="scene-icon">🌅</span>
+          <span className="scene-name">起床模式</span>
+        </button>
+        <button className="scene-btn" onClick={() => executeSceneCommand('睡眠模式')}>
+          <span className="scene-icon">🌙</span>
+          <span className="scene-name">睡眠模式</span>
+        </button>
+        <button className="scene-btn" onClick={() => executeSceneCommand('回家模式')}>
+          <span className="scene-icon">🏠</span>
+          <span className="scene-name">回家模式</span>
+        </button>
+        <button className="scene-btn" onClick={() => executeSceneCommand('离家模式')}>
+          <span className="scene-icon">🚪</span>
+          <span className="scene-name">离家模式</span>
+        </button>
       </div>
     </div>
   );
 
-  const renderHealthView = () => (
-    <div className="watch-view health-view">
+  // 渲染状态监控视图
+  const renderStatusView = () => (
+    <div className="watch-view">
       <div className="view-header">
-        <button className="back-btn" onClick={() => setCurrentView('home')}>‹</button>
-        <h2>健康监测</h2>
+        <button className="back-btn" onClick={() => navigateTo('home')}>‹</button>
+        <h3 className="view-title">系统状态</h3>
       </div>
       
-      <div className="health-cards">
-        <div className="health-card">
-          <div className="health-metric">
-            <span className="metric-icon">⏰</span>
-            <div className="metric-info">
-              <span className="metric-value">{healthReminders.sittingTime}</span>
-              <span className="metric-unit">分钟</span>
-            </div>
+      <div className="status-section">
+        <div className="status-category">
+          <h4 className="category-title">语音识别</h4>
+          <div className={`status-indicator ${isListening ? 'active' : ''}`} onClick={toggleListening}>
+            <span className="indicator-icon">🎤</span>
+            <span className="indicator-text">{isListening ? '监听中' : '点击启动'}</span>
           </div>
-          <span className="metric-label">久坐时间</span>
-          <button 
-            onClick={() => triggerHealthReminder('sitting')}
-            className="health-btn"
-          >
-            重置
-          </button>
+          {transcript && (
+            <div className="status-info">
+              <span className="info-label">识别中:</span>
+              <span className="info-value">{transcript}</span>
+            </div>
+          )}
+          {voiceCommand && !transcript && (
+            <div className="status-info">
+              <span className="info-label">最后命令:</span>
+              <span className="info-value">{voiceCommand}</span>
+            </div>
+          )}
+          {!isVoiceSupported && (
+            <div className="status-info error">
+              <span className="info-value">浏览器不支持语音识别</span>
+            </div>
+          )}
         </div>
-
-        <div className="health-card">
-          <div className="health-metric">
-            <span className="metric-icon">🧼</span>
-            <div className="metric-info">
-              <span className="metric-value">{healthReminders.lastWashHands}</span>
-            </div>
+        
+        <div className="status-category">
+          <h4 className="category-title">手势识别</h4>
+          <div className="status-indicator">
+            <span className="indicator-icon">✋</span>
+            <span className="indicator-text">手势识别</span>
           </div>
-          <span className="metric-label">上次洗手</span>
-          <button 
-            onClick={() => triggerHealthReminder('wash_hands')}
-            className="health-btn"
-          >
-            提醒
-          </button>
+        </div>
+        
+        <div className="status-category">
+          <h4 className="category-title">系统信息</h4>
+          <div className="status-info">
+            <span className="info-label">连接状态:</span>
+            <span className="info-value">已连接</span>
+          </div>
+          <div className="status-info">
+            <span className="info-label">电池:</span>
+            <span className="info-value">85%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+  
+  // 渲染设置视图
+  const renderSettingsView = () => (
+    <div className="watch-view">
+      <div className="view-header">
+        <button className="back-btn" onClick={() => navigateTo('home')}>‹</button>
+        <h3 className="view-title">设置</h3>
+      </div>
+      <div className="settings-list">
+        <div className="setting-item">
+          <span className="setting-icon">🔊</span>
+          <span className="setting-name">音量设置</span>
+          <span className="setting-value">80%</span>
+        </div>
+        <div className="setting-item">
+          <span className="setting-icon">🌙</span>
+          <span className="setting-name">夜间模式</span>
+          <span className="setting-value">关闭</span>
+        </div>
+        <div className="setting-item">
+          <span className="setting-icon">🔔</span>
+          <span className="setting-name">通知</span>
+          <span className="setting-value">开启</span>
+        </div>
+        <div className="setting-item">
+          <span className="setting-icon">🔒</span>
+          <span className="setting-name">隐私设置</span>
+          <span className="setting-value">&gt;</span>
         </div>
       </div>
     </div>
   );
 
   return (
-    <div 
-      className="smartwatch-container"
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
-    >
+    <div className="smartwatch-container">
       <div className="watch-screen">
-        {currentView === 'home' && renderHomeView()}
-        {currentView === 'devices' && renderDevicesView()}
-        {currentView === 'control' && renderControlView()}
-        {currentView === 'health' && renderHealthView()}
-        
-        <div className="page-indicator">
-          {['home', 'devices', 'control', 'health'].map((view, index) => (
-            <div 
-              key={view}
-              className={`indicator-dot ${currentView === view ? 'active' : ''}`}
-              onClick={() => setCurrentView(view as any)}
-            />
-          ))}
-        </div>
+        {view === 'home' && renderHomeView()}
+        {view === 'devices' && renderDevicesView()}
+        {view === 'scenes' && renderScenesView()}
+        {view === 'status' && renderStatusView()}
+        {view === 'settings' && renderSettingsView()}
       </div>
     </div>
   );

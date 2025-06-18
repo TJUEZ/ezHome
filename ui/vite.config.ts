@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     host: '127.0.0.1',
-    port: 1421,
+    port: 3001,
     strictPort: true,
   },
   // 暂时移除 build 和 envPrefix 相关配置以简化
