@@ -35,6 +35,11 @@ interface Device {
 
 function App() {
   const [deviceStatus, setDeviceStatus] = useState('未知');
+  const [devices, setDevices] = useState<Device[]>([
+    { id: 'light_1', name: '智能灯', type: 'light', status: false },
+    { id: 'tv_1', name: '电视', type: 'media', status: false },
+    { id: 'ac_1', name: '空调', type: 'sensor', status: false, value: 26 },
+  ]);
   const [voiceCommand, setVoiceCommand] = useState('');
   const [gestureCommand, setGestureCommand] = useState('');
   const [healthReminder, setHealthReminder] = useState('');
@@ -291,13 +296,13 @@ function App() {
     // 根据语音命令执行相应操作
     if (command.includes('打开设备')) {
       setDeviceStatus('设备已打开');
-      await invoke('open_device');
+      // await invoke('open_device'); // 暂时注释，等待后端实现
     } else if (command.includes('关闭设备')) {
       setDeviceStatus('设备已关闭');
-      await invoke('close_device');
+      // await invoke('close_device'); // 暂时注释，等待后端实现
     } else if (command.includes('调整温度')) {
       setDeviceStatus('温度已调整');
-      await invoke('adjust_temperature', { value: 25 });
+      // await invoke('adjust_temperature', { value: 25 }); // 暂时注释，等待后端实现
     }
   };
 
@@ -387,6 +392,23 @@ function App() {
     );
   };
 
+  // 切换设备状态
+  const toggleDeviceStatus = async (id: string) => {
+    setDevices(prevDevices =>
+      prevDevices.map(device =>
+        device.id === id ? { ...device, status: !device.status } : device
+      )
+    );
+    const device = devices.find(d => d.id === id);
+    if (device) {
+      const action = device.status ? 'off' : 'on'; // 如果当前是开启，则执行关闭操作，反之开启
+      console.log(`控制设备: ${device.name}, 执行操作: ${action}`);
+      // 这里可以调用Tauri后端API
+      // await invoke('control_device', { deviceId: id, action });
+      setLastCommand(`手动控制: ${device.name} ${action === 'on' ? '开启' : '关闭'}`);
+    }
+  };
+
   // 渲染设备控制视图
   const renderDevicesView = () => (
     <div className="watch-view">
@@ -395,21 +417,23 @@ function App() {
         <h3 className="view-title">设备控制</h3>
       </div>
       <div className="device-controls">
-        <button className="device-btn active" onClick={() => handleVoiceCommand('打开设备')}>
-          <span className="device-icon">💡</span>
-          <span className="device-name">智能灯</span>
-          <span className="device-status">开启</span>
-        </button>
-        <button className="device-btn" onClick={() => handleVoiceCommand('关闭设备')}>
-          <span className="device-icon">📺</span>
-          <span className="device-name">电视</span>
-          <span className="device-status">关闭</span>
-        </button>
-        <button className="device-btn">
-          <span className="device-icon">❄️</span>
-          <span className="device-name">空调</span>
-          <span className="device-status">26°C</span>
-        </button>
+        {devices.map(device => (
+          <button
+            key={device.id}
+            className={`device-btn ${device.status ? 'active' : ''}`}
+            onClick={() => toggleDeviceStatus(device.id)}
+          >
+            <span className="device-icon">
+              {device.type === 'light' && '💡'}
+              {device.type === 'media' && '📺'}
+              {device.type === 'sensor' && '❄️'}
+            </span>
+            <span className="device-name">{device.name}</span>
+            <span className="device-status">
+              {device.type === 'sensor' ? `${device.value}°C` : (device.status ? '开启' : '关闭')}
+            </span>
+          </button>
+        ))}
       </div>
     </div>
   );
