@@ -42,7 +42,8 @@
       },
       "notification": {
         "all": true
-      }
+      },
+
     },
     "bundle": {
       "active": true,

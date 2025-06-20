@@ -20,6 +20,7 @@
     "@tensorflow/tfjs-core": "^4.22.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
+    "mqtt": "^5.3.4",
     "@picovoice/web-voice-processor": "^2.0.0",
 
     "@picovoice/porcupine-web": "^2.0.0",

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import './App.css';
 import { invoke } from '@tauri-apps/api/tauri';
+import { getClient } from '@tauri-apps/api/http';
 // 使用Web Speech API进行语音识别
 
 // 声明Web Speech API类型
@@ -392,20 +393,40 @@ function App() {
     );
   };
 
-  // 切换设备状态
-  const toggleDeviceStatus = async (id: string) => {
-    setDevices(prevDevices =>
-      prevDevices.map(device =>
-        device.id === id ? { ...device, status: !device.status } : device
-      )
-    );
-    const device = devices.find(d => d.id === id);
-    if (device) {
-      const action = device.status ? 'off' : 'on'; // 如果当前是开启，则执行关闭操作，反之开启
-      console.log(`控制设备: ${device.name}, 执行操作: ${action}`);
-      // 这里可以调用Tauri后端API
-      // await invoke('control_device', { deviceId: id, action });
-      setLastCommand(`手动控制: ${device.name} ${action === 'on' ? '开启' : '关闭'}`);
+  const toggleDeviceStatus = (id: string) => {
+    const deviceToToggle = devices.find(device => device.id === id);
+    if (!deviceToToggle) return;
+
+    const newStatus = !deviceToToggle.status;
+    const command = newStatus ? 'ON' : 'OFF';
+
+    let topic = '';
+    let message = command;
+
+    if (id === 'light_1') {
+      topic = 'home/light';
+    } else if (id === 'ac_1') {
+      topic = 'home/air_conditioner';
+    } else {
+      console.warn('未知设备类型，无法发送MQTT命令');
+      return;
+    }
+
+    if (mqttClient) {
+      mqttClient.publish(topic, message, (err) => {
+        if (err) {
+          console.error('MQTT Publish error:', err);
+        } else {
+          console.log(`MQTT 消息已发布到主题 ${topic}: ${message}`);
+          setDevices(prevDevices =>
+            prevDevices.map(device =>
+              device.id === id ? { ...device, status: newStatus } : device
+            )
+          );
+        }
+      });
+    } else {
+      console.error('MQTT 客户端未初始化');
     }
   };
 
