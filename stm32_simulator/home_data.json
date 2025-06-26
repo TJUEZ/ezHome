@@ -1,0 +1,34 @@
+{
+  "rooms": [
+    {
+      "id": "mcddvi35wjskw3pfqq8",
+      "name": "客厅",
+      "createdAt": "2025-06-26T12:52:43.217Z"
+    },
+    {
+      "id": "mcdeipjnwgo54hkbqkh",
+      "name": "主人房",
+      "createdAt": "2025-06-26T13:10:45.971Z"
+    }
+  ],
+  "devices": [
+    {
+      "id": "mcddvofsgvu1cccysg5",
+      "name": "1号",
+      "type": "socket",
+      "roomId": "mcddvi35wjskw3pfqq8",
+      "status": true,
+      "createdAt": "2025-06-26T12:52:51.448Z"
+    },
+    {
+      "id": "mcdeiwlg5cpulhlz9g7",
+      "name": "空调",
+      "type": "ac",
+      "roomId": "mcdeipjnwgo54hkbqkh",
+      "status": true,
+      "createdAt": "2025-06-26T13:10:55.108Z",
+      "temperature": 19,
+      "value": 19
+    }
+  ]
+}
