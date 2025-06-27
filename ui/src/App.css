@@ -319,10 +319,24 @@ body {
 
 .control-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 8px;
   width: 100%;
-  max-width: 200px;
+  max-width: 220px;
+  margin: 0 auto;
+}
+
+/* 第4个按钮（语音）放在第二行第一列 */
+.control-grid .control-btn:nth-child(4) {
+  grid-column: 1 / 2;
+  grid-row: 2;
+}
+
+/* 第5个按钮（设置）跨越第二行后两列 */
+.control-grid .control-btn:nth-child(5) {
+  grid-column: 2 / 4;
+  grid-row: 2;
 }
 
 .control-btn {

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import './App.css';
+import VoiceControl from './components/VoiceControl';
 
 interface Device {
   id: string;
@@ -9,6 +10,7 @@ interface Device {
   status: boolean;
   value?: number;
   createdAt: string;
+  last_updated?: number;
 }
 
 interface Room {
@@ -27,6 +29,7 @@ function App() {
   const [view, setView] = useState('home'); // 'home', 'devices', 'scenes', 'status', 'settings', 'device-detail'
   const [selectedDevice, setSelectedDevice] = useState<Device | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
+  const [isVoiceControlVisible, setIsVoiceControlVisible] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
 
   const WEBSOCKET_URL = 'ws://localhost:8766';
@@ -87,7 +90,7 @@ function App() {
         wsRef.current.close();
       }
     };
-  }, []);
+  }, [selectedDevice]);
 
   const handleControlDevice = (deviceId: string, action: string, value?: any) => {
     console.log(`[控制设备] 设备ID: ${deviceId}, 动作: ${action}, 值: ${value}`);
@@ -138,6 +141,10 @@ function App() {
             <button className="control-btn" onClick={() => navigateTo('status')}>
               <span className="btn-icon">📊</span>
               <span className="btn-text">状态</span>
+            </button>
+            <button className="control-btn" onClick={() => setIsVoiceControlVisible(true)}>
+              <span className="btn-icon">🎤</span>
+              <span className="btn-text">语音</span>
             </button>
             <button className="control-btn" onClick={() => navigateTo('settings')}>
               <span className="btn-icon">⚙️</span>
@@ -411,7 +418,7 @@ function App() {
               )}
             </div>
             <div className="last-updated">
-              最后更新: {new Date(device.last_updated * 1000).toLocaleTimeString('zh-CN')}
+              最后更新: {device.last_updated ? new Date(device.last_updated * 1000).toLocaleTimeString('zh-CN') : '未知'}
             </div>
           </div>
         ))}
@@ -443,7 +450,7 @@ function App() {
       </div>
       <div className="setting-item">
         <span>设备数量</span>
-        <span>{devices.length}</span>
+        <span>{homeData.devices.length}</span>
       </div>
       <div className="setting-item">
         <span>后端状态</span>
@@ -482,6 +489,14 @@ function App() {
         {view === 'status' && renderStatusView()}
         {view === 'settings' && renderSettingsView()}
       </div>
+      
+      <VoiceControl
+        devices={homeData.devices}
+        rooms={homeData.rooms}
+        onControlDevice={handleControlDevice}
+        isVisible={isVoiceControlVisible}
+        onClose={() => setIsVoiceControlVisible(false)}
+      />
     </div>
   );
 }
