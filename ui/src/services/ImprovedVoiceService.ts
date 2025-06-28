@@ -20,6 +20,11 @@ class WebSpeechEngine implements VoiceEngine {
   private restartTimeout: any = null;
   private silenceTimeout: any = null;
   private manualStop = false;
+  private lastRestartTime: number | null = null;
+    private permissionCheckCache: { granted: boolean; timestamp: number } | null = null;
+    public isRunning: boolean = false;
+    public lastDeviceCount: number = 0;
+    public lastRoomCount: number = 0;
   private onResult: ((transcript: string, isFinal: boolean) => void) | null = null;
   private onError: ((error: string) => void) | null = null;
   private onStatusChange?: (status: string) => void;
@@ -66,6 +71,14 @@ class WebSpeechEngine implements VoiceEngine {
   
   private async checkMicrophonePermission(): Promise<void> {
     try {
+      // 检查缓存的权限状态
+      if (this.permissionCheckCache && 
+          (Date.now() - this.permissionCheckCache.timestamp) < 30000) {
+        this.permissionGranted = this.permissionCheckCache.granted;
+        console.log('使用缓存的麦克风权限状态:', this.permissionGranted);
+        return;
+      }
+      
       const stream = await navigator.mediaDevices.getUserMedia({ 
         audio: {
           echoCancellation: true,
@@ -77,10 +90,24 @@ class WebSpeechEngine implements VoiceEngine {
       // 立即停止流，我们只需要权限
       stream.getTracks().forEach(track => track.stop());
       this.permissionGranted = true;
+      
+      // 缓存权限状态
+      this.permissionCheckCache = {
+        granted: true,
+        timestamp: Date.now()
+      };
+      
       console.log('麦克风权限获取成功');
     } catch (error) {
       console.error('麦克风权限获取失败:', error);
       this.permissionGranted = false;
+      
+      // 缓存失败状态
+      this.permissionCheckCache = {
+        granted: false,
+        timestamp: Date.now()
+      };
+      
       throw error;
     }
   }
@@ -130,25 +157,40 @@ class WebSpeechEngine implements VoiceEngine {
       
       if (this.onError) {
         if (event.error === 'no-speech') {
-          // 未检测到语音，继续监听
-          if (this.isContinuous) {
-            this.scheduleRestart(1000);
-          }
+          // 未检测到语音，继续监听（临时错误，不重启）
+          console.log('未检测到语音输入（临时错误，不重启）');
+          // 临时错误，不立即重启，让正常的静默超时处理
           return; // 不报告为错误
         } else if (event.error === 'audio-capture') {
+          console.error('音频捕获失败（严重错误）');
+          this.permissionCheckCache = null; // 清除权限缓存
           this.onError('音频捕获失败，请检查麦克风');
+          if (this.isContinuous) {
+            this.scheduleRestart(5000); // 延长重启延迟
+          }
           this.stop();
         } else if (event.error === 'not-allowed') {
-          this.onError('麦克风权限被拒绝');
+          console.error('麦克风权限被拒绝（严重错误）');
           this.permissionGranted = false;
+          this.permissionCheckCache = null; // 清除权限缓存
+          this.onError('麦克风权限被拒绝');
           this.stop();
         } else if (event.error === 'aborted') {
-          // 正常停止，不报告错误
+          console.log('语音识别被中止（可能是正常操作）');
+          if (this.isContinuous && !this.manualStop) {
+            this.scheduleRestart(2000);
+          }
           return;
+        } else if (event.error === 'network') {
+          console.log('网络错误（临时错误，延长重启）');
+          if (this.isContinuous) {
+            this.scheduleRestart(10000); // 网络错误延长重启时间
+          }
         } else {
+          console.error('其他语音识别错误:', event.error);
           this.onError(`语音识别错误: ${event.error}`);
           if (this.isContinuous) {
-            this.scheduleRestart(2000);
+            this.scheduleRestart(5000); // 延长未知错误的重启时间
           }
         }
       }
@@ -179,26 +221,27 @@ class WebSpeechEngine implements VoiceEngine {
   }
   
   private setSilenceTimeout(): void {
-    if (this.silenceTimeout) {
-      clearTimeout(this.silenceTimeout);
-    }
-    
-    // 30秒无语音输入则重启识别
-    this.silenceTimeout = setTimeout(() => {
+    // 使用新的超时管理器
+    this.timeoutManager.set('silence', () => {
       if (this.isContinuous && this.isListening) {
         console.log('长时间无语音输入，重启识别...');
         this.restartRecognition();
       }
-    }, 30000);
+    }, 120000); // 2分钟
   }
   
   private scheduleRestart(delay: number = 1000): void {
-    if (this.restartTimeout) {
-      clearTimeout(this.restartTimeout);
+    // 检查重启冷却时间
+    const now = Date.now();
+    if (this.lastRestartTime && (now - this.lastRestartTime) < 5000) {
+      console.log('重启冷却中，跳过此次重启');
+      return;
     }
     
-    this.restartTimeout = setTimeout(() => {
+    // 使用新的超时管理器
+    this.timeoutManager.set('restart', () => {
       if (this.isContinuous) {
+        this.lastRestartTime = Date.now();
         this.restartRecognition();
       }
     }, delay);
@@ -208,9 +251,17 @@ class WebSpeechEngine implements VoiceEngine {
     if (!this.isContinuous || !this.permissionGranted) return;
     
     try {
-      // 避免频繁重启 - 只有在真正需要时才重启
-      if (this.isListening) {
-        console.log('语音识别正在运行，跳过重启');
+      // 如果正在监听，先停止
+      if (this.isListening && this.recognition) {
+        console.log('停止当前语音识别以便重启');
+        this.recognition.stop();
+        // 等待停止完成后再重启
+        setTimeout(() => {
+          if (this.isContinuous && this.recognition && !this.isListening) {
+            console.log('重启语音识别...');
+            this.recognition.start();
+          }
+        }, 1000);
         return;
       }
       
@@ -220,7 +271,7 @@ class WebSpeechEngine implements VoiceEngine {
           console.log('重启语音识别...');
           this.recognition.start();
         }
-      }, 500); // 增加延迟时间
+      }, 500);
     } catch (error) {
       console.error('重启识别失败:', error);
       // 增加重试间隔，避免频繁重试
@@ -237,6 +288,12 @@ class WebSpeechEngine implements VoiceEngine {
       throw new Error('麦克风权限未授权');
     }
     
+    // 检查是否已经在监听中
+    if (this.isListening) {
+      console.log('语音识别已在运行中，跳过启动');
+      return;
+    }
+    
     this.isContinuous = true;
     this.manualStop = false;
     
@@ -244,7 +301,17 @@ class WebSpeechEngine implements VoiceEngine {
       this.recognition.start();
     } catch (error) {
       console.error('启动识别失败:', error);
-      this.scheduleRestart(1000);
+      // 如果是因为已经启动而失败，重置状态
+      if (error.message && error.message.includes('already started')) {
+        this.isListening = false;
+        setTimeout(() => {
+          if (!this.isListening && this.isContinuous) {
+            this.recognition.start();
+          }
+        }, 100);
+      } else {
+        this.scheduleRestart(1000);
+      }
     }
   }
   
@@ -714,6 +781,19 @@ class ImprovedVoiceService {
     onDebugUpdate?: (debugInfo: any) => void,
     onWakeWordDetected?: () => void
   ) {
+    // 检查是否已经在运行中，避免重复启动
+    if (this.isListening || this.isWakeWordActive) {
+      console.log('语音服务已在运行中，更新配置但不重复启动');
+      // 只更新配置，不重新启动
+      this.devices = devices;
+      this.rooms = rooms;
+      this.onControlDevice = onControlDevice;
+      this.onDebugUpdate = onDebugUpdate;
+      this.onWakeWordDetected = onWakeWordDetected;
+      this.updateDebugInfo();
+      return;
+    }
+    
     this.devices = devices;
     this.rooms = rooms;
     this.onControlDevice = onControlDevice;
@@ -794,6 +874,7 @@ class ImprovedVoiceService {
       // 启动后再次更新状态
       this.updateDebugInfo();
       
+      this.isRunning = true;
       console.log(`✅ 持续语音监听已启动 (${this.currentEngine.name}) - 现在可以说"小爱同学"来唤醒`);
       console.log('🎯 当前状态 - isWakeWordActive:', this.isWakeWordActive, 'isListening:', this.isListening);
     } catch (error) {
@@ -951,7 +1032,7 @@ class ImprovedVoiceService {
     }
     
     // 设置命令超时
-    this.commandTimeout = setTimeout(() => {
+    this.timeoutManager.set('command', () => {
       console.log('命令超时，返回唤醒词监听模式');
       this.isListening = false;
       this.isWakeWordActive = true;
@@ -969,9 +1050,7 @@ class ImprovedVoiceService {
     console.log('处理语音命令:', command);
     
     // 清除命令超时
-    if (this.commandTimeout) {
-      clearTimeout(this.commandTimeout);
-    }
+    this.timeoutManager.clear('command');
     
     // 解析并执行命令
     const success = this.parseAndExecuteCommand(command);
@@ -1135,6 +1214,7 @@ class ImprovedVoiceService {
     this.isManualStop = true;
     this.isListening = false;
     this.isWakeWordActive = false;
+    this.isRunning = false;
     
     // 清理所有定时器
     this.clearAllTimeouts();
@@ -1146,8 +1226,44 @@ class ImprovedVoiceService {
     this.updateDebugInfo();
   }
 
+  // 统一的超时管理器
+  private timeoutManager = {
+    wakeWord: null as NodeJS.Timeout | null,
+    command: null as NodeJS.Timeout | null,
+    silence: null as NodeJS.Timeout | null,
+    restart: null as NodeJS.Timeout | null,
+    
+    set(type: 'wakeWord' | 'command' | 'silence' | 'restart', callback: () => void, delay: number) {
+      this.clear(type);
+      this[type] = setTimeout(() => {
+        this[type] = null;
+        callback();
+      }, delay);
+      console.log(`⏰ 设置${type}超时: ${delay}ms`);
+    },
+    
+    clear(type: 'wakeWord' | 'command' | 'silence' | 'restart') {
+      if (this[type]) {
+        clearTimeout(this[type]);
+        this[type] = null;
+        console.log(`🗑️ 清除${type}超时`);
+      }
+    },
+    
+    clearAll() {
+      this.clear('wakeWord');
+      this.clear('command');
+      this.clear('silence');
+      this.clear('restart');
+      console.log('🧹 清除所有超时器');
+    }
+  };
+  
   // 清理所有定时器，避免内存泄漏
   private clearAllTimeouts() {
+    this.timeoutManager.clearAll();
+    
+    // 兼容旧的超时器清理
     if (this.wakeWordTimeout) {
       clearTimeout(this.wakeWordTimeout);
       this.wakeWordTimeout = null;
@@ -1171,15 +1287,18 @@ class ImprovedVoiceService {
 
   // 停止语音识别
   async stopListening(): Promise<void> {
-    console.log('停止语音识别');
+    console.log('暂停语音识别（保持引擎可用状态）');
     this.isListening = false;
     
     if (this.currentEngine) {
+      // 只停止当前的识别会话，不完全停止引擎
       this.currentEngine.stop();
       
-      // 恢复连续模式，以便唤醒词检测正常工作
+      // 恢复连续模式，以便后续重新启动
       if (this.currentEngine instanceof WebSpeechEngine) {
         (this.currentEngine as any).isContinuous = true;
+        // 重置引擎状态，确保可以重新启动
+        (this.currentEngine as any).isListening = false;
       }
     }
     
@@ -1252,10 +1371,46 @@ class ImprovedVoiceService {
     this.isListening = true;
     this.isWakeWordActive = false;  // 禁用唤醒词模式，直接进入命令监听
     
+    // 确保引擎状态正确
+    if (this.currentEngine instanceof WebSpeechEngine) {
+      const engine = this.currentEngine as any;
+      // 如果引擎已经在监听，先停止再重新启动
+      if (engine.isListening) {
+        console.log('引擎已在监听中，先停止再重新启动');
+        engine.stop();
+        setTimeout(() => {
+          this.startEngineWithRetry(onError);
+        }, 500);
+        return;
+      }
+    }
+    
+    this.startEngineWithRetry(onError);
+    this.updateDebugInfo();
+  }
+  
+  private startEngineWithRetry(onError: (error: string) => void, retryCount: number = 0): void {
+    if (!this.currentEngine) {
+      onError('语音引擎不可用');
+      return;
+    }
+    
     this.currentEngine.start().catch(error => {
-      this.isListening = false;
-      console.error('启动语音监听失败:', error);
-      onError(`启动语音监听失败: ${error.message || error}`);
+      console.error(`启动语音监听失败 (尝试 ${retryCount + 1}):`, error);
+      
+      // 如果是因为已经启动而失败，重置状态后重试
+      if (error.message && error.message.includes('already started') && retryCount < 2) {
+        console.log('检测到重复启动错误，重置状态后重试');
+        if (this.currentEngine instanceof WebSpeechEngine) {
+          (this.currentEngine as any).isListening = false;
+        }
+        setTimeout(() => {
+          this.startEngineWithRetry(onError, retryCount + 1);
+        }, 200);
+      } else {
+        this.isListening = false;
+        onError(`启动语音监听失败: ${error.message || error}`);
+      }
     });
     
     this.updateDebugInfo();
@@ -1306,61 +1461,7 @@ class ImprovedVoiceService {
     }
   }
 
-  // 诊断音频采集状态
-  public async diagnoseAudioCapture(): Promise<void> {
-    console.log('🔍 开始音频采集诊断...');
-    
-    try {
-      // 1. 检查麦克风权限
-      const permission = await this.checkMicrophonePermission();
-      console.log('📋 麦克风权限状态:', permission);
-      
-      // 2. 测试音频设备访问
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      console.log('✅ 音频设备访问成功');
-      console.log('🎤 音频轨道数量:', stream.getAudioTracks().length);
-      
-      stream.getAudioTracks().forEach((track, index) => {
-        console.log(`🎵 轨道 ${index + 1}:`, {
-          label: track.label,
-          enabled: track.enabled,
-          readyState: track.readyState,
-          muted: track.muted
-        });
-      });
-      
-      // 3. 检查当前引擎状态
-      console.log('🔧 当前语音引擎:', this.currentEngine?.name || '无');
-      console.log('👂 监听状态:', this.isListening ? '正在监听' : '未监听');
-      console.log('🎯 唤醒词模式:', this.isWakeWordActive ? '激活' : '未激活');
-      
-      // 4. 检查Web Speech API状态
-      if (this.currentEngine instanceof WebSpeechEngine) {
-        const engine = this.currentEngine as any;
-        if (engine.recognition) {
-          console.log('🗣️ Web Speech API 状态:', {
-            continuous: engine.recognition.continuous,
-            interimResults: engine.recognition.interimResults,
-            lang: engine.recognition.lang
-          });
-        }
-      }
-      
-      // 清理测试流
-      stream.getTracks().forEach(track => track.stop());
-      console.log('✅ 音频采集诊断完成');
-      
-    } catch (error) {
-      console.error('❌ 音频采集诊断失败:', error);
-      if (error instanceof Error) {
-        if (error.name === 'NotAllowedError') {
-          console.log('💡 解决方案: 请在浏览器中允许麦克风权限');
-        } else if (error.name === 'NotFoundError') {
-          console.log('💡 解决方案: 请检查麦克风设备是否正确连接');
-        }
-      }
-    }
-  }
+
 
   // 请求麦克风权限
   public async requestMicrophonePermission(): Promise<boolean> {
@@ -1415,35 +1516,40 @@ class ImprovedVoiceService {
       this.commandTimeout = null;
     }
     
-    // 重置状态
-    this.isWakeWordActive = true;
+    // 完全重置状态，确保可以重新启动
+    this.isWakeWordActive = false;  // 先设为false，让start方法可以正常执行
+    this.isListening = false;
     this.isContinuous = true;
     this.isManualStop = false;
+    this.currentTranscript = '';
     
-    // 如果当前正在监听，重启识别以确保回到唤醒词模式
-    if (this.isListening && this.currentEngine) {
-      console.log('🎯 重启语音识别以回到唤醒词模式');
+    // 停止当前引擎
+    if (this.currentEngine) {
+      console.log('🎯 停止当前语音识别引擎');
       try {
         this.currentEngine.stop();
-        setTimeout(() => {
-          if (this.currentEngine && this.isWakeWordActive) {
-            this.currentEngine.start();
-            console.log('✅ 已恢复唤醒词监听模式');
-          }
-        }, 500);
       } catch (error) {
-        console.error('恢复唤醒词监听模式失败:', error);
-      }
-    } else if (!this.isListening && this.currentEngine) {
-      // 如果没有在监听，直接启动
-      console.log('🎯 启动唤醒词监听');
-      try {
-        this.currentEngine.start();
-        console.log('✅ 已启动唤醒词监听模式');
-      } catch (error) {
-        console.error('启动唤醒词监听模式失败:', error);
+        console.error('停止引擎失败:', error);
       }
     }
+    
+    // 延迟重新启动，确保引擎完全停止
+    setTimeout(() => {
+      if (this.currentEngine && this.devices && this.onControlDevice) {
+        console.log('🎯 重新启动唤醒词监听服务');
+        this.start(
+          this.devices,
+          this.rooms || [],
+          this.onControlDevice,
+          this.onDebugUpdate,
+          this.onWakeWordDetected
+        ).then(() => {
+          console.log('✅ 唤醒词监听服务已重新启动');
+        }).catch((error) => {
+          console.error('重新启动唤醒词监听失败:', error);
+        });
+      }
+    }, 300);
     
     this.updateDebugInfo();
   }

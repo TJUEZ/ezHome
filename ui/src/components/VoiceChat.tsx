@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import './VoiceChat.css';
-import DeviceCommandProcessor from '../services/DeviceCommandProcessor';
+import { SmartCommandManager } from '../services/SmartCommandManager';
+import CommandConfigPanel from './CommandConfigPanel';
 
 interface VoiceChatMessage {
   id: string;
@@ -24,8 +25,14 @@ const VoiceChat: React.FC<VoiceChatProps> = ({ isActive, onClose, voiceService, 
   const [isListening, setIsListening] = useState(false);
   const [currentTranscript, setCurrentTranscript] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
+  const [showConfigPanel, setShowConfigPanel] = useState(false);
+  const [isUserScrolling, setIsUserScrolling] = useState(false);
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const commandProcessorRef = useRef<DeviceCommandProcessor | null>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const commandManagerRef = useRef<SmartCommandManager | null>(null);
+  const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const lastScrollTop = useRef<number>(0);
   
   // 触摸事件状态
   const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(null);
@@ -68,11 +75,11 @@ const VoiceChat: React.FC<VoiceChatProps> = ({ isActive, onClose, voiceService, 
 
   useEffect(() => {
     if (devices && rooms) {
-      // 初始化命令处理器
-      if (!commandProcessorRef.current) {
-        commandProcessorRef.current = new DeviceCommandProcessor(devices, rooms);
+      // 初始化智能命令管理器
+      if (!commandManagerRef.current) {
+        commandManagerRef.current = new SmartCommandManager(rooms, devices);
       } else {
-        commandProcessorRef.current.updateDevices(devices, rooms);
+        commandManagerRef.current.updateData(rooms, devices);
       }
     }
   }, [devices, rooms]);
@@ -84,20 +91,105 @@ const VoiceChat: React.FC<VoiceChatProps> = ({ isActive, onClose, voiceService, 
     } else {
       // 停止语音监听
       stopVoiceListening();
+      // 清空消息历史
+      setMessages([]);
+      // 重置滚动状态
+      setIsUserScrolling(false);
+      setShowScrollToBottom(false);
     }
 
     return () => {
       stopVoiceListening();
+      // 清理滚动定时器
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current);
+      }
     };
   }, [isActive]);
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
+    // 只有在用户没有手动滚动时才自动滚动到底部
+    if (!isUserScrolling) {
+      // 使用setTimeout确保DOM更新完成后再滚动
+      const timer = setTimeout(() => {
+        scrollToBottom();
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, [messages, currentTranscript, isProcessing, isUserScrolling]);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  // 当新消息到达时，如果用户在底部附近，强制滚动到底部
+  useEffect(() => {
+    if (messages.length > 0 && isAtBottom()) {
+      setIsUserScrolling(false);
+      const timer = setTimeout(() => {
+        scrollToBottom();
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [messages.length]);
+
+  const scrollToBottom = useCallback((smooth: boolean = true) => {
+    if (messagesContainerRef.current) {
+      const container = messagesContainerRef.current;
+      container.scrollTo({
+        top: container.scrollHeight,
+        behavior: smooth ? 'smooth' : 'auto'
+      });
+    }
+  }, []);
+  
+  // 快速滚动到底部（用户点击按钮时）
+  const handleScrollToBottomClick = useCallback(() => {
+    setIsUserScrolling(false);
+    setShowScrollToBottom(false);
+    scrollToBottom(true);
+  }, [scrollToBottom]);
+
+  // 检查用户是否在底部
+  const isAtBottom = () => {
+    if (!messagesContainerRef.current) return true;
+    const container = messagesContainerRef.current;
+    const threshold = 50; // 50px的容差
+    return container.scrollTop + container.clientHeight >= container.scrollHeight - threshold;
   };
+
+  // 智能滚动处理
+  const handleScroll = useCallback(() => {
+    if (!messagesContainerRef.current) return;
+    
+    const container = messagesContainerRef.current;
+    const currentScrollTop = container.scrollTop;
+    const isScrollingUp = currentScrollTop < lastScrollTop.current;
+    const isAtBottomNow = isAtBottom();
+    
+    lastScrollTop.current = currentScrollTop;
+    
+    // 清除之前的定时器
+    if (scrollTimeoutRef.current) {
+      clearTimeout(scrollTimeoutRef.current);
+    }
+    
+    // 如果用户向上滚动，标记为手动滚动
+    if (isScrollingUp && !isAtBottomNow) {
+      setIsUserScrolling(true);
+      setShowScrollToBottom(true);
+    }
+    
+    // 如果滚动到底部，取消手动滚动状态
+    if (isAtBottomNow) {
+      setIsUserScrolling(false);
+      setShowScrollToBottom(false);
+    }
+    
+    // 延迟检查：如果用户停止滚动且接近底部，恢复自动滚动
+    scrollTimeoutRef.current = setTimeout(() => {
+      if (isAtBottom()) {
+        setIsUserScrolling(false);
+        setShowScrollToBottom(false);
+      }
+    }, 1500);
+  }, []);
 
   const addMessage = (type: VoiceChatMessage['type'], content: string, status?: VoiceChatMessage['status']) => {
     const newMessage: VoiceChatMessage = {
@@ -123,73 +215,134 @@ const VoiceChat: React.FC<VoiceChatProps> = ({ isActive, onClose, voiceService, 
   const startVoiceListening = async () => {
     if (!voiceService) {
       console.error('VoiceChat: 语音服务不可用');
-      addMessage('system', '语音服务不可用', 'error');
+      addMessage('system', '❌ 语音服务不可用，请刷新页面重试', 'error');
       return;
     }
 
     try {
+      console.log('🎤 VoiceChat: 开始启动语音监听...');
+      
       // 检查麦克风权限
       if (voiceService.checkMicrophonePermission) {
         const permission = await voiceService.checkMicrophonePermission();
+        console.log('🎤 VoiceChat: 麦克风权限状态:', permission);
+        
         if (permission === 'denied') {
-          addMessage('system', '麦克风权限被拒绝，请在浏览器设置中允许麦克风访问', 'error');
+          addMessage('system', '❌ 麦克风权限被拒绝\n\n请在浏览器地址栏左侧点击🔒图标，允许麦克风访问后刷新页面', 'error');
           return;
+        }
+        
+        // 如果权限状态为 prompt，主动请求权限
+        if (permission === 'prompt') {
+          console.log('🎤 VoiceChat: 请求麦克风权限...');
+          addMessage('system', '🎤 正在请求麦克风权限，请允许访问...', 'pending');
+          
+          const granted = await voiceService.requestMicrophonePermission();
+          if (!granted) {
+            addMessage('system', '❌ 麦克风权限请求失败\n\n请手动允许麦克风访问权限', 'error');
+            return;
+          }
+          console.log('✅ VoiceChat: 麦克风权限获取成功');
         }
       }
 
-      setIsListening(true);
-      
-      if (voiceService.startCommandListening) {
-        voiceService.startCommandListening(
-          (transcript: string, isFinal: boolean) => {
-            console.log('VoiceChat收到语音结果:', transcript, '最终:', isFinal);
-            // 确保监听状态保持为true，除非手动停止
-            setIsListening(true);
-            if (isFinal) {
-              setCurrentTranscript('');
-              handleVoiceCommand(transcript);
-            } else {
-              setCurrentTranscript(transcript);
-            }
-          },
-          (error: string) => {
-            console.error('VoiceChat语音识别错误:', error);
-            
-            // 根据错误类型决定是否停止监听
-            if (error.includes('权限') || error.includes('不支持') || error.includes('denied')) {
-              addMessage('system', `语音识别错误: ${error}`, 'error');
-              setIsListening(false);
-            } else if (error === 'aborted' || error.includes('aborted')) {
-              // aborted错误通常是正常的停止，不显示错误消息
-              console.log('语音识别被正常中止');
-            } else {
-              // 对于其他临时错误，显示警告但保持监听状态
-              addMessage('system', `语音识别警告: ${error}`, 'error');
-              console.log('临时错误，保持监听状态');
-            }
-          }
-        );
-        // 语音识别已启动，不显示提示消息
-      } else {
+      // 确保语音服务已正确初始化
+      if (!voiceService.startCommandListening) {
         console.error('VoiceChat: startCommandListening方法不可用');
-        addMessage('system', '语音识别服务不可用', 'error');
-        setIsListening(false);
+        addMessage('system', '❌ 语音识别服务不可用，请检查浏览器兼容性', 'error');
+        return;
       }
+      
+      console.log('🎤 VoiceChat: 启动命令监听...');
+      addMessage('system', '🎤 正在启动语音识别...', 'pending');
+      
+      // 启动语音监听
+      voiceService.startCommandListening(
+        (transcript: string, isFinal: boolean) => {
+          console.log('VoiceChat收到语音结果:', transcript, '最终:', isFinal);
+          
+          // 首次收到语音结果时，确认监听已成功启动
+          if (!isListening) {
+            setIsListening(true);
+            // 更新成功消息
+            setMessages(prev => {
+              const updated = [...prev];
+              if (updated.length > 0 && updated[updated.length - 1].content.includes('正在启动语音识别')) {
+                updated[updated.length - 1] = {
+                  ...updated[updated.length - 1],
+                  content: '✅ 语音识别已启动，请开始说话...',
+                  status: 'success'
+                };
+              }
+              return updated;
+            });
+          }
+          
+          if (isFinal) {
+            setCurrentTranscript('');
+            handleVoiceCommand(transcript);
+          } else {
+            setCurrentTranscript(transcript);
+          }
+        },
+        (error: string) => {
+          console.error('VoiceChat语音识别错误:', error);
+          
+          // 根据错误类型决定是否停止监听
+          if (error.includes('权限') || error.includes('not-allowed') || error.includes('denied')) {
+            addMessage('system', `❌ 麦克风权限错误: ${error}\n\n请检查浏览器权限设置`, 'error');
+            setIsListening(false);
+          } else if (error.includes('audio-capture') || error.includes('NotFoundError')) {
+            addMessage('system', `❌ 麦克风设备错误: ${error}\n\n请检查麦克风是否正常连接`, 'error');
+            setIsListening(false);
+          } else if (error === 'aborted' || error.includes('aborted')) {
+            // aborted错误通常是正常的停止，不显示错误消息
+            console.log('语音识别被正常中止');
+          } else {
+            // 对于其他临时错误，显示警告但尝试保持监听状态
+            console.log('临时语音识别错误:', error);
+            addMessage('system', `⚠️ 语音识别警告: ${error}`, 'error');
+          }
+        }
+      );
+      
+      // 设置初始监听状态
+      setIsListening(true);
+      console.log('✅ VoiceChat: 语音监听启动完成');
     } catch (error) {
       console.error('启动语音监听失败:', error);
-      addMessage('system', '启动语音监听失败，请检查麦克风权限', 'error');
+      addMessage('system', '❌ 启动语音监听失败\n\n可能原因：\n• 麦克风权限未授予\n• 浏览器不支持语音识别\n• 网络连接问题\n\n请检查浏览器设置并刷新页面重试', 'error');
       setIsListening(false);
     }
   };
+  
+
 
   const stopVoiceListening = () => {
+    console.log('🛑 VoiceChat: 停止语音监听...');
+    
     setIsListening(false);
     setCurrentTranscript('');
+    setIsProcessing(false);
     
     if (voiceService) {
-      voiceService.stopListening().catch(error => {
-        console.error('停止语音监听失败:', error);
-      });
+      try {
+        // 调用语音服务的停止方法
+        if (voiceService.stopListening) {
+          voiceService.stopListening().catch(error => {
+            console.error('停止语音监听失败:', error);
+          });
+        }
+        
+        // 如果有stop方法，也调用它以确保完全停止
+        if (voiceService.stop) {
+          voiceService.stop();
+        }
+        
+        console.log('✅ VoiceChat: 语音监听已停止');
+      } catch (error) {
+        console.error('停止语音服务时出错:', error);
+      }
     }
   };
 
@@ -198,19 +351,15 @@ const VoiceChat: React.FC<VoiceChatProps> = ({ isActive, onClose, voiceService, 
 
     // 添加用户消息
     addMessage('user', transcript);
-    
-    // 确保滚动到底部
-    setTimeout(() => scrollToBottom(), 100);
-    
     setIsProcessing(true);
 
     try {
       // 检查是否是退出命令
       if (transcript.includes('退出') || transcript.includes('结束') || transcript.includes('再见')) {
-        addMessage('system', '好的，再见！');
+        addMessage('system', '好的，再见！语音控制已结束。');
         setTimeout(() => {
           onClose();
-        }, 1000);
+        }, 1500);
         return;
       }
 
@@ -218,12 +367,13 @@ const VoiceChat: React.FC<VoiceChatProps> = ({ isActive, onClose, voiceService, 
       const success = await processDeviceCommand(transcript);
       
       if (success) {
-        addMessage('feedback', '指令执行成功！', 'success');
+        addMessage('feedback', '✅ 指令执行成功！', 'success');
       } else {
-        addMessage('feedback', '抱歉，我没有理解你的指令，请重新说一遍。', 'error');
+        addMessage('feedback', '❌ 抱歉，我没有理解你的指令。你可以说：\n• "打开客厅灯"\n• "关闭空调"\n• "设置温度25度"\n• "退出"结束对话', 'error');
       }
     } catch (error) {
-      addMessage('feedback', '指令执行失败，请稍后重试。', 'error');
+      console.error('处理语音命令时出错:', error);
+      addMessage('feedback', '❌ 指令执行失败，请稍后重试。', 'error');
     } finally {
       setIsProcessing(false);
     }
@@ -232,12 +382,15 @@ const VoiceChat: React.FC<VoiceChatProps> = ({ isActive, onClose, voiceService, 
   const processDeviceCommand = async (command: string): Promise<boolean> => {
     console.log('VoiceChat: 处理设备命令:', command);
     
-    // 优先使用新的命令处理器
-    if (commandProcessorRef.current) {
-      const result = await commandProcessorRef.current.processCommand(command, onControlDevice);
+    // 使用智能命令管理器
+    if (commandManagerRef.current) {
+      const result = await commandManagerRef.current.executeCommand(command, onControlDevice);
       if (result.success) {
         console.log('VoiceChat: 命令执行成功:', result.message);
         return true;
+      } else {
+        console.log('VoiceChat: 命令执行失败:', result.message);
+        return false;
       }
     }
     
@@ -320,56 +473,119 @@ const VoiceChat: React.FC<VoiceChatProps> = ({ isActive, onClose, voiceService, 
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
       >
+        {/* 现代化的头部导航 */}
         <div className="voice-chat-header">
+          <div className="header-left">
+            <button className="back-btn modern" onClick={onClose} title="返回首页">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M19 12H5M12 19l-7-7 7-7"/>
+              </svg>
+            </button>
+          </div>
           <div className="voice-chat-title">
-            <span className="voice-icon">🎤</span>
-            <h3>小爱同学</h3>
-            <div className={`listening-indicator ${isListening ? 'active' : ''}`}>
-              {isListening ? '正在监听...' : '已停止'}
+            <div className="title-content">
+              <h3>语音助手</h3>
+              <div className={`status-indicator ${isListening ? 'listening' : isProcessing ? 'processing' : 'idle'}`}>
+                <div className="status-dot"></div>
+                <span className="status-text">
+                  {isListening ? '正在监听' : isProcessing ? '处理中' : '待机中'}
+                </span>
+              </div>
             </div>
           </div>
-          <button className="close-btn" onClick={onClose}>×</button>
+          <div className="header-actions">
+
+            <button 
+              className="config-btn modern" 
+              onClick={() => setShowConfigPanel(true)}
+              title="设置"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M12 1v6m0 6v6m11-7h-6m-6 0H1"/>
+              </svg>
+            </button>
+          </div>
         </div>
 
-        <div className="voice-chat-messages">
-          {messages.map((message) => (
-            <div key={message.id} className={`message ${message.type}`}>
-              <div className="message-header">
-                <span className="message-icon">{getMessageIcon(message.type)}</span>
-                <span className="message-time">{formatTime(message.timestamp)}</span>
-                {message.status && (
-                  <span className="message-status">{getStatusIcon(message.status)}</span>
-                )}
+        {/* 消息区域 */}
+        <div className="voice-chat-messages" ref={messagesContainerRef} onScroll={handleScroll}>
+          <div className="messages-container">
+            {messages.length === 0 && (
+              <div className="welcome-message">
+                <div className="welcome-icon">👋</div>
+                <h4>欢迎使用语音助手</h4>
+                <p>说出您的指令，我将为您控制智能设备</p>
               </div>
-              <div className="message-content">{message.content}</div>
-            </div>
-          ))}
+            )}
+            
+            {messages.map((message) => (
+              <div key={message.id} className={`message ${message.type}`} data-status={message.status}>
+                <div className="message-bubble">
+                  <div className="message-content">{message.content}</div>
+                  <div className="message-meta">
+                    <span className="message-time">{formatTime(message.timestamp)}</span>
+                    {message.status && (
+                      <span className="message-status">{getStatusIcon(message.status)}</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+            
+            {currentTranscript && (
+              <div className="message user interim">
+                <div className="message-bubble">
+                  <div className="message-content">{currentTranscript}</div>
+                  <div className="message-meta">
+                    <span className="message-time">正在输入...</span>
+                    <div className="typing-indicator">
+                      <span></span><span></span><span></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+            
+            {isProcessing && (
+              <div className="message system processing">
+                <div className="message-bubble">
+                  <div className="message-content">正在处理您的指令...</div>
+                  <div className="message-meta">
+                    <span className="message-time">处理中</span>
+                    <div className="processing-indicator">
+                      <div className="spinner"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+            
+            <div ref={messagesEndRef} className="messages-end-anchor" />
+          </div>
           
-          {currentTranscript && (
-            <div className="message user interim">
-              <div className="message-header">
-                <span className="message-icon">👤</span>
-                <span className="message-time">正在输入...</span>
-              </div>
-              <div className="message-content">{currentTranscript}</div>
-            </div>
+          {/* 滚动到底部按钮 */}
+          {showScrollToBottom && (
+            <button 
+              className="scroll-to-bottom-btn"
+              onClick={handleScrollToBottomClick}
+              title="滚动到底部"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M7 13l3 3 3-3M7 6l3 3 3-3"/>
+              </svg>
+            </button>
           )}
-          
-          {isProcessing && (
-            <div className="message system processing">
-              <div className="message-header">
-                <span className="message-icon">🤖</span>
-                <span className="message-time">处理中...</span>
-              </div>
-              <div className="message-content">正在处理你的指令...</div>
-            </div>
-          )}
-          
-          <div ref={messagesEndRef} />
         </div>
-
-
       </div>
+      
+      {/* 配置面板 */}
+      {showConfigPanel && (
+        <CommandConfigPanel 
+          commandManager={commandManagerRef.current}
+          onClose={() => setShowConfigPanel(false)}
+        />
+      )}
     </div>
   );
 };

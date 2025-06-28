@@ -1,6 +1,10 @@
 /**
  * 设备命令处理器 - 专门处理电器操控逻辑的小语言模型
+ * 集成智能指令解析器，支持动态设备类型发现和模糊匹配
  */
+
+import { SmartCommandParser, ParsedCommand } from './SmartCommandParser';
+import { Room, Device } from '../types/home';
 
 interface DeviceCommand {
   deviceType: string;
@@ -13,18 +17,12 @@ interface DeviceCommand {
   targetRoomName?: string;  // 目标房间名称
 }
 
-interface Device {
-  id: string;
-  name: string;
-  type: string;
-  roomId: string;
-}
-
 class DeviceCommandProcessor {
   private devices: Device[] = [];
-  private rooms: any[] = [];
+  private rooms: Room[] = [];
+  private smartParser: SmartCommandParser;
 
-  // 设备类型关键词映射
+  // 设备类型关键词映射（保留向后兼容）
   private deviceKeywords = {
     'light': ['灯', '照明', '电灯', '台灯', '吊灯'],
     'ac': ['空调', '冷气', '暖气', '制冷', '制热'],
@@ -33,7 +31,7 @@ class DeviceCommandProcessor {
     'socket': ['插座', '电源', '开关']
   };
 
-  // 动作关键词映射
+  // 动作关键词映射（保留向后兼容）
   private actionKeywords = {
     'on': ['打开', '开启', '启动', '开'],
     'off': ['关闭', '关掉', '停止', '关'],
@@ -51,21 +49,47 @@ class DeviceCommandProcessor {
     '二十六': 26, '二十七': 27, '二十八': 28, '二十九': 29, '三十': 30
   };
 
-  constructor(devices: Device[] = [], rooms: any[] = []) {
+  constructor(devices: Device[] = [], rooms: Room[] = []) {
     this.devices = devices;
     this.rooms = rooms;
+    this.smartParser = new SmartCommandParser(rooms, devices);
   }
 
-  updateDevices(devices: Device[], rooms: any[]) {
+  updateDevices(devices: Device[], rooms: Room[]) {
     this.devices = devices;
     this.rooms = rooms;
+    this.smartParser.updateData(rooms, devices);
   }
 
   /**
    * 处理命令并执行设备控制
+   * 优先使用智能解析器，失败时回退到传统解析
    */
   async processCommand(command: string, onControlDevice: (deviceId: string, action: string, value?: any) => void): Promise<{success: boolean, message: string}> {
-    // 解析复合指令
+    console.log(`DeviceCommandProcessor: 开始处理指令: ${command}`);
+    
+    // 首先尝试智能解析
+    const smartCommand = this.smartParser.parseCommand(command);
+    if (smartCommand && smartCommand.confidence > 0.5) {
+      console.log(`DeviceCommandProcessor: 智能解析成功:`, smartCommand);
+      
+      // 验证指令可执行性
+      const validation = this.smartParser.validateCommand(smartCommand);
+      if (!validation.valid) {
+        return {
+          success: false,
+          message: validation.reason || '指令无法执行'
+        };
+      }
+      
+      // 转换为DeviceCommand格式并执行
+      const deviceCommands = this.convertSmartCommandToDeviceCommands(smartCommand);
+      return this.processDeviceCommands(deviceCommands, command, onControlDevice);
+    }
+    
+    console.log(`DeviceCommandProcessor: 智能解析失败，使用传统解析`);
+    
+    // 回退到传统解析逻辑
     const commands = this.parseComplexCommand(command);
     
     if (!commands || commands.length === 0) {
@@ -75,8 +99,26 @@ class DeviceCommandProcessor {
       };
     }
     
+    return this.processDeviceCommands(commands, command, onControlDevice);
+  }
+
+  /**
+   * 处理设备命令数组
+   */
+  async processDeviceCommands(
+     commands: DeviceCommand[], 
+     command: string, 
+     onControlDevice: (deviceId: string, action: string, value?: any) => Promise<void>
+   ): Promise<{success: boolean, message: string}> {
+    const messages: string[] = [];
     let successCount = 0;
-    let messages: string[] = [];
+    
+    // 检查是否为房间级别指令，如果是则进行汇总处理
+    const isRoomCommand = commands.length > 0 && commands[0].isRoomSpecific;
+    let roomTotalDevices = 0;
+    let roomSuccessDevices = 0;
+    const roomName = commands[0]?.targetRoomName;
+    const action = commands[0]?.action;
     
     // 执行所有解析出的指令
     for (const deviceCommand of commands) {
@@ -105,13 +147,15 @@ class DeviceCommandProcessor {
       }
       
       if (targetDevices.length === 0) {
-        const errorMsg = deviceCommand.isGlobal 
-          ? `未找到任何${deviceCommand.deviceType}设备`
-          : deviceCommand.isRoomSpecific 
-            ? `在${deviceCommand.targetRoomName}未找到${deviceCommand.deviceType}设备`
-            : `未找到匹配的${deviceCommand.deviceType}设备`;
-        console.log(`DeviceCommandProcessor: ${errorMsg}`);
-        messages.push(errorMsg);
+        if (!isRoomCommand) {
+          const errorMsg = deviceCommand.isGlobal 
+            ? `未找到任何${deviceCommand.deviceType}设备`
+            : deviceCommand.isRoomSpecific 
+              ? `在${deviceCommand.targetRoomName}未找到${deviceCommand.deviceType}设备`
+              : `未找到匹配的${deviceCommand.deviceType}设备`;
+          console.log(`DeviceCommandProcessor: ${errorMsg}`);
+          messages.push(errorMsg);
+        }
         continue;
       }
       
@@ -126,22 +170,40 @@ class DeviceCommandProcessor {
         }
       }
       
-      if (deviceSuccessCount > 0) {
-        let message = '';
-        if (deviceCommand.isGlobal) {
-          message = `已关闭所有${this.getDeviceTypeName(deviceCommand.deviceType)}（${deviceSuccessCount}/${targetDevices.length}）`;
-        } else if (deviceCommand.isRoomSpecific) {
-          message = `已关闭${deviceCommand.targetRoomName}的${this.getDeviceTypeName(deviceCommand.deviceType)}（${deviceSuccessCount}/${targetDevices.length}）`;
-        } else {
-          message = `已${this.getActionDescription(deviceCommand.action)}`;
-          if (deviceCommand.value !== undefined) {
-            message += `，参数：${deviceCommand.value}`;
-          }
+      if (isRoomCommand) {
+        // 房间指令汇总统计
+        roomTotalDevices += targetDevices.length;
+        roomSuccessDevices += deviceSuccessCount;
+        if (deviceSuccessCount > 0) {
+          successCount++;
         }
-        messages.push(message);
-        successCount++;
       } else {
-        messages.push(`${this.getDeviceTypeName(deviceCommand.deviceType)}控制失败`);
+        // 非房间指令的原有逻辑
+        if (deviceSuccessCount > 0) {
+          let message = '';
+          if (deviceCommand.isGlobal) {
+            message = `已${action === 'off' ? '关闭' : '打开'}所有${this.getDeviceTypeName(deviceCommand.deviceType)}（${deviceSuccessCount}/${targetDevices.length}）`;
+          } else {
+            message = `已${this.getActionDescription(deviceCommand.action)}`;
+            if (deviceCommand.value !== undefined) {
+              message += `，参数：${deviceCommand.value}`;
+            }
+          }
+          messages.push(message);
+          successCount++;
+        } else {
+          messages.push(`${this.getDeviceTypeName(deviceCommand.deviceType)}控制失败`);
+        }
+      }
+    }
+    
+    // 房间指令的汇总反馈
+    if (isRoomCommand) {
+      if (roomSuccessDevices > 0) {
+        const actionText = action === 'off' ? '关闭' : '打开';
+        messages.push(`已${actionText}${roomName}的所有电器（${roomSuccessDevices}/${roomTotalDevices}）`);
+      } else {
+        messages.push(`${roomName}中没有可控制的设备`);
       }
     }
     
@@ -179,6 +241,52 @@ class DeviceCommandProcessor {
   }
 
   /**
+   * 将智能解析结果转换为DeviceCommand数组
+   */
+  private convertSmartCommandToDeviceCommands(smartCommand: ParsedCommand): DeviceCommand[] {
+    const commands: DeviceCommand[] = [];
+    
+    if (smartCommand.type === 'global') {
+      // 全局指令：为所有存在的设备类型创建指令
+      const existingDeviceTypes = this.smartParser.getAllDeviceTypes();
+      for (const deviceType of existingDeviceTypes) {
+        commands.push({
+          deviceType,
+          action: smartCommand.action,
+          confidence: smartCommand.confidence,
+          isGlobal: true
+        });
+      }
+    } else if (smartCommand.type === 'room' && smartCommand.targetRoomId) {
+      // 房间指令：仅为指定房间中存在的设备类型创建指令
+      const roomDeviceTypes = this.smartParser.getDeviceTypesInRoom(smartCommand.targetRoomId);
+      console.log(`DeviceCommandProcessor: 房间 ${smartCommand.targetRoomName} 中的设备类型:`, roomDeviceTypes);
+      
+      for (const deviceType of roomDeviceTypes) {
+        commands.push({
+          deviceType,
+          action: smartCommand.action,
+          confidence: smartCommand.confidence,
+          isRoomSpecific: true,
+          targetRoomId: smartCommand.targetRoomId,
+          targetRoomName: smartCommand.targetRoomName
+        });
+      }
+    } else if (smartCommand.type === 'device' && smartCommand.deviceType) {
+      // 设备特定指令
+      commands.push({
+        deviceType: smartCommand.deviceType,
+        action: smartCommand.action,
+        confidence: smartCommand.confidence,
+        targetRoomId: smartCommand.targetRoomId,
+        targetRoomName: smartCommand.targetRoomName
+      });
+    }
+    
+    return commands;
+  }
+
+  /**
    * 检查是否为全局关闭指令
    */
   private isGlobalOffCommand(command: string): boolean {
@@ -189,7 +297,16 @@ class DeviceCommandProcessor {
       '关掉全部电器',
       '全部关闭',
       '所有设备关闭',
-      '关闭所有设备'
+      '关闭所有设备',
+      // 支持同义词
+      '关闭所有家电',
+      '关掉所有家电',
+      '关闭全部家电',
+      '关掉全部家电',
+      '关闭所有家具',
+      '关掉所有家具',
+      '关闭全部家具',
+      '关掉全部家具'
     ];
     
     return globalOffPatterns.some(pattern => command.includes(pattern));
@@ -208,7 +325,16 @@ class DeviceCommandProcessor {
       '全部开启',
       '所有设备打开',
       '打开所有设备',
-      '开启所有设备'
+      '开启所有设备',
+      // 支持同义词
+      '打开所有家电',
+      '开启所有家电',
+      '打开全部家电',
+      '开启全部家电',
+      '打开所有家具',
+      '开启所有家具',
+      '打开全部家具',
+      '开启全部家具'
     ];
     
     return globalOnPatterns.some(pattern => command.includes(pattern));
@@ -270,7 +396,20 @@ class DeviceCommandProcessor {
       /关闭(.+?)[，,]\s*所有电器/,
       /关掉(.+?)[，,]\s*所有电器/,
       /关闭(.+?)[，,]\s*所有设备/,
-      /关掉(.+?)[，,]\s*所有设备/
+      /关掉(.+?)[，,]\s*所有设备/,
+      // 支持同义词：家具、家电、电子设备等
+      /关闭(.+?)的所有家具/,
+      /关掉(.+?)的所有家具/,
+      /关闭(.+?)所有家具/,
+      /关掉(.+?)所有家具/,
+      /关闭(.+?)的所有家电/,
+      /关掉(.+?)的所有家电/,
+      /关闭(.+?)所有家电/,
+      /关掉(.+?)所有家电/,
+      /关闭(.+?)[，,]\s*所有家具/,
+      /关掉(.+?)[，,]\s*所有家具/,
+      /关闭(.+?)[，,]\s*所有家电/,
+      /关掉(.+?)[，,]\s*所有家电/
     ];
     
     for (const pattern of roomOffPatterns) {
@@ -313,7 +452,20 @@ class DeviceCommandProcessor {
       /打开(.+?)[，,]\s*所有电器/,
       /开启(.+?)[，,]\s*所有电器/,
       /打开(.+?)[，,]\s*所有设备/,
-      /开启(.+?)[，,]\s*所有设备/
+      /开启(.+?)[，,]\s*所有设备/,
+      // 支持同义词：家具、家电、电子设备等
+      /打开(.+?)的所有家具/,
+      /开启(.+?)的所有家具/,
+      /打开(.+?)所有家具/,
+      /开启(.+?)所有家具/,
+      /打开(.+?)的所有家电/,
+      /开启(.+?)的所有家电/,
+      /打开(.+?)所有家电/,
+      /开启(.+?)所有家电/,
+      /打开(.+?)[，,]\s*所有家具/,
+      /开启(.+?)[，,]\s*所有家具/,
+      /打开(.+?)[，,]\s*所有家电/,
+      /开启(.+?)[，,]\s*所有家电/
     ];
     
     for (const pattern of roomOnPatterns) {
@@ -344,9 +496,14 @@ class DeviceCommandProcessor {
    */
   private createRoomOffCommands(roomId: string, roomName: string): DeviceCommand[] {
     const commands: DeviceCommand[] = [];
-    const deviceTypes = ['light', 'ac', 'fan', 'socket'];
     
-    for (const deviceType of deviceTypes) {
+    // 只为房间中实际存在的设备类型创建指令
+    const roomDevices = this.devices.filter(device => device.roomId === roomId);
+    const existingDeviceTypes = [...new Set(roomDevices.map(device => device.type))];
+    
+    console.log(`DeviceCommandProcessor: 房间 ${roomName} 中存在的设备类型:`, existingDeviceTypes);
+    
+    for (const deviceType of existingDeviceTypes) {
       commands.push({
         deviceType,
         action: 'off',
@@ -366,9 +523,14 @@ class DeviceCommandProcessor {
    */
   private createRoomOnCommands(roomId: string, roomName: string): DeviceCommand[] {
     const commands: DeviceCommand[] = [];
-    const deviceTypes = ['light', 'ac', 'fan', 'socket'];
     
-    for (const deviceType of deviceTypes) {
+    // 只为房间中实际存在的设备类型创建指令
+    const roomDevices = this.devices.filter(device => device.roomId === roomId);
+    const existingDeviceTypes = [...new Set(roomDevices.map(device => device.type))];
+    
+    console.log(`DeviceCommandProcessor: 房间 ${roomName} 中存在的设备类型:`, existingDeviceTypes);
+    
+    for (const deviceType of existingDeviceTypes) {
       commands.push({
         deviceType,
         action: 'on',
@@ -491,8 +653,8 @@ class DeviceCommandProcessor {
   private normalizeCommand(command: string): string {
     return command
       .toLowerCase()
-      .replace(/[，。！？；：]/g, '') // 移除标点符号
-      .replace(/\s+/g, '') // 移除空格
+      .replace(/[。！？；：]/g, '') // 移除标点符号，但保留逗号
+      .replace(/\s+/g, ' ') // 将多个空格替换为单个空格
       .trim();
   }
 

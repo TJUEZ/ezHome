@@ -104,14 +104,27 @@ function App() {
     };
   }, [selectedDevice]);
 
-  // 当设备数据更新时，启动或更新语音服务
+  // 当设备数据更新时，启动或更新语音服务（优化：避免频繁重启）
   useEffect(() => {
-    if (voiceServiceRef.current) {
-      if (homeData && homeData.devices.length > 0) {
-        console.log('🎯 启动持续语音监听服务...');
+    if (voiceServiceRef.current && homeData) {
+      // 检查是否已经在运行相同配置的服务
+      const currentDeviceCount = homeData.devices?.length || 0;
+      const currentRoomCount = homeData.rooms?.length || 0;
+      
+      // 只有在设备或房间数量发生变化时才重新启动服务
+      const shouldRestart = !voiceServiceRef.current.isRunning || 
+                           voiceServiceRef.current.lastDeviceCount !== currentDeviceCount ||
+                           voiceServiceRef.current.lastRoomCount !== currentRoomCount;
+      
+      if (shouldRestart) {
+        console.log('🎯 启动/更新持续语音监听服务...', {
+          devices: currentDeviceCount,
+          rooms: currentRoomCount
+        });
+        
         voiceServiceRef.current.start(
-          homeData.devices,
-          homeData.rooms,
+          homeData.devices || [],
+          homeData.rooms || [],
           sendControlCommand,
           // 调试回调函数 - 始终更新状态，不仅仅在开发者模式下
           (debugInfo) => {
@@ -128,23 +141,12 @@ function App() {
             console.log('🎯 语音控制界面已激活');
           }
         );
+        
+        // 记录当前配置
+        voiceServiceRef.current.lastDeviceCount = currentDeviceCount;
+        voiceServiceRef.current.lastRoomCount = currentRoomCount;
       } else {
-        // 即使没有设备数据，也启动语音服务以便调试
-        voiceServiceRef.current.start(
-          [],
-          [],
-          sendControlCommand,
-          // 调试回调函数 - 始终更新状态，不仅仅在开发者模式下
-          (debugInfo) => {
-            setVoiceDebugInfo(debugInfo);
-          },
-          // 唤醒词检测回调
-          () => {
-            console.log('🎯 App: 收到唤醒词回调，准备打开语音聊天界面');
-            setIsVoiceChatActive(true);
-            console.log('🎯 App: isVoiceChatActive 已设置为 true');
-          }
-        );
+        console.log('🔄 语音服务配置未变化，跳过重启');
       }
     }
   }, [homeData]);
@@ -219,6 +221,7 @@ function App() {
                 {voiceDebugInfo.status === '正在监听' ? '语音识别中...' : '语音待机'}
               </span>
             </div>
+            
             {/* 语音监听状态指示器 */}
             <div className={`px-3 py-1 rounded-full text-sm flex items-center space-x-1 ${
               voiceDebugInfo?.isListening && voiceDebugInfo?.isWakeWordActive && !voiceDebugInfo?.error
@@ -241,6 +244,25 @@ function App() {
                   ? '❌ 监听失败'
                   : '⏸️ 未监听'}
               </span>
+            </div>
+            
+            {/* 麦克风状态监控面板 */}
+            <div className="mt-2 p-2 bg-gray-50 rounded text-xs">
+              <div className="font-semibold mb-1">🔧 语音服务调试信息</div>
+              <div>引擎: {voiceDebugInfo?.engine || '未知'}</div>
+              <div>状态: {voiceDebugInfo?.status || '未知'}</div>
+              <div>唤醒词模式: {voiceDebugInfo?.isWakeWordActive ? '✅' : '❌'}</div>
+              <div>监听状态: {voiceDebugInfo?.isListening ? '✅' : '❌'}</div>
+              {voiceDebugInfo?.transcript && (
+                <div>最新识别: {voiceDebugInfo.transcript}</div>
+              )}
+              {voiceDebugInfo?.error && (
+                <div className="text-red-600">错误: {voiceDebugInfo.error}</div>
+              )}
+              <div className="mt-1 text-gray-500">
+                设备数: {homeData?.devices?.length || 0} | 
+                房间数: {homeData?.rooms?.length || 0}
+              </div>
             </div>
           </div>
         )}
@@ -792,17 +814,7 @@ function App() {
              🧪 测试识别
            </button>
            
-           <button 
-             className="voice-test-btn"
-             onClick={() => {
-               if (voiceServiceRef.current) {
-                 voiceServiceRef.current.diagnoseAudioCapture?.();
-                 alert('音频诊断已开始，请查看控制台输出');
-               }
-             }}
-           >
-             🔍 诊断音频
-           </button>
+
         </div>
       </div>
     </div>
