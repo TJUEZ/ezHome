@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>麦克风音频采集测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background: #fafafa;
+        }
+        .test-section h3 {
+            margin-top: 0;
+            color: #555;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        .audio-visualizer {
+            width: 100%;
+            height: 100px;
+            background: #000;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .log {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 15px;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 14px;
+            white-space: pre-wrap;
+        }
+        .volume-meter {
+            width: 100%;
+            height: 20px;
+            background: #e9ecef;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        .volume-bar {
+            height: 100%;
+            background: linear-gradient(to right, #28a745, #ffc107, #dc3545);
+            width: 0%;
+            transition: width 0.1s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎤 麦克风音频采集测试</h1>
+        
+        <!-- 权限检查 -->
+        <div class="test-section">
+            <h3>1. 麦克风权限检查</h3>
+            <button onclick="checkPermissions()">检查权限状态</button>
+            <button onclick="requestPermissions()">请求麦克风权限</button>
+            <div id="permission-status" class="status info">点击按钮检查权限状态</div>
+        </div>
+
+        <!-- 设备检测 -->
+        <div class="test-section">
+            <h3>2. 音频设备检测</h3>
+            <button onclick="detectAudioDevices()">检测音频设备</button>
+            <div id="device-status" class="status info">点击按钮检测音频设备</div>
+            <div id="device-list"></div>
+        </div>
+
+        <!-- 音频流测试 -->
+        <div class="test-section">
+            <h3>3. 音频流采集测试</h3>
+            <button id="start-audio" onclick="startAudioCapture()">开始音频采集</button>
+            <button id="stop-audio" onclick="stopAudioCapture()" disabled>停止音频采集</button>
+            <div id="audio-status" class="status info">点击开始按钮测试音频采集</div>
+            
+            <!-- 音量指示器 -->
+            <div>
+                <label>音量水平:</label>
+                <div class="volume-meter">
+                    <div id="volume-bar" class="volume-bar"></div>
+                </div>
+                <span id="volume-text">0%</span>
+            </div>
+            
+            <!-- 音频可视化 -->
+            <canvas id="audio-visualizer" class="audio-visualizer"></canvas>
+        </div>
+
+        <!-- 详细日志 -->
+        <div class="test-section">
+            <h3>4. 详细日志</h3>
+            <button onclick="clearLog()">清空日志</button>
+            <div id="log" class="log">等待测试开始...
+</div>
+        </div>
+    </div>
+
+    <script>
+        let audioStream = null;
+        let audioContext = null;
+        let analyser = null;
+        let microphone = null;
+        let dataArray = null;
+        let animationId = null;
+
+        function log(message) {
+            const logElement = document.getElementById('log');
+            const timestamp = new Date().toLocaleTimeString();
+            logElement.textContent += `[${timestamp}] ${message}\n`;
+            logElement.scrollTop = logElement.scrollHeight;
+            console.log(message);
+        }
+
+        function clearLog() {
+            document.getElementById('log').textContent = '日志已清空\n';
+        }
+
+        function updateStatus(elementId, message, type = 'info') {
+            const element = document.getElementById(elementId);
+            element.textContent = message;
+            element.className = `status ${type}`;
+        }
+
+        async function checkPermissions() {
+            log('检查麦克风权限状态...');
+            
+            try {
+                if ('permissions' in navigator) {
+                    const result = await navigator.permissions.query({ name: 'microphone' });
+                    const status = result.state;
+                    log(`权限状态: ${status}`);
+                    
+                    switch (status) {
+                        case 'granted':
+                            updateStatus('permission-status', '✅ 麦克风权限已授予', 'success');
+                            break;
+                        case 'denied':
+                            updateStatus('permission-status', '❌ 麦克风权限被拒绝', 'error');
+                            break;
+                        case 'prompt':
+                            updateStatus('permission-status', '⚠️ 需要请求麦克风权限', 'info');
+                            break;
+                        default:
+                            updateStatus('permission-status', `🔍 权限状态: ${status}`, 'info');
+                    }
+                } else {
+                    log('浏览器不支持权限API');
+                    updateStatus('permission-status', '⚠️ 浏览器不支持权限检查API', 'info');
+                }
+            } catch (error) {
+                log(`权限检查失败: ${error.message}`);
+                updateStatus('permission-status', `❌ 权限检查失败: ${error.message}`, 'error');
+            }
+        }
+
+        async function requestPermissions() {
+            log('请求麦克风权限...');
+            
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                log('✅ 麦克风权限获取成功');
+                updateStatus('permission-status', '✅ 麦克风权限已获取', 'success');
+                
+                // 立即停止流，我们只是为了获取权限
+                stream.getTracks().forEach(track => {
+                    track.stop();
+                    log(`停止音频轨道: ${track.label}`);
+                });
+                
+            } catch (error) {
+                log(`❌ 权限请求失败: ${error.name} - ${error.message}`);
+                
+                let errorMessage = '权限请求失败';
+                switch (error.name) {
+                    case 'NotAllowedError':
+                        errorMessage = '用户拒绝了麦克风权限';
+                        break;
+                    case 'NotFoundError':
+                        errorMessage = '未找到麦克风设备';
+                        break;
+                    case 'NotSupportedError':
+                        errorMessage = '浏览器不支持麦克风访问';
+                        break;
+                    case 'NotReadableError':
+                        errorMessage = '麦克风设备被其他应用占用';
+                        break;
+                }
+                
+                updateStatus('permission-status', `❌ ${errorMessage}`, 'error');
+            }
+        }
+
+        async function detectAudioDevices() {
+            log('检测音频输入设备...');
+            
+            try {
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const audioInputs = devices.filter(device => device.kind === 'audioinput');
+                
+                log(`找到 ${audioInputs.length} 个音频输入设备`);
+                
+                if (audioInputs.length === 0) {
+                    updateStatus('device-status', '❌ 未找到音频输入设备', 'error');
+                    return;
+                }
+                
+                updateStatus('device-status', `✅ 找到 ${audioInputs.length} 个音频输入设备`, 'success');
+                
+                const deviceList = document.getElementById('device-list');
+                deviceList.innerHTML = '<h4>可用的音频输入设备:</h4>';
+                
+                audioInputs.forEach((device, index) => {
+                    const deviceInfo = `${index + 1}. ${device.label || '未命名设备'} (ID: ${device.deviceId.substring(0, 20)}...)`;
+                    log(deviceInfo);
+                    
+                    const deviceElement = document.createElement('div');
+                    deviceElement.style.padding = '5px';
+                    deviceElement.style.background = '#e9ecef';
+                    deviceElement.style.margin = '5px 0';
+                    deviceElement.style.borderRadius = '4px';
+                    deviceElement.textContent = deviceInfo;
+                    deviceList.appendChild(deviceElement);
+                });
+                
+            } catch (error) {
+                log(`❌ 设备检测失败: ${error.message}`);
+                updateStatus('device-status', `❌ 设备检测失败: ${error.message}`, 'error');
+            }
+        }
+
+        async function startAudioCapture() {
+            log('开始音频流采集测试...');
+            
+            try {
+                // 请求音频流
+                audioStream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true,
+                        sampleRate: 44100
+                    }
+                });
+                
+                log('✅ 音频流获取成功');
+                updateStatus('audio-status', '✅ 音频流采集中...', 'success');
+                
+                // 显示音频轨道信息
+                audioStream.getAudioTracks().forEach((track, index) => {
+                    log(`音频轨道 ${index + 1}:`);
+                    log(`  - 标签: ${track.label}`);
+                    log(`  - 启用: ${track.enabled}`);
+                    log(`  - 状态: ${track.readyState}`);
+                    log(`  - 静音: ${track.muted}`);
+                    
+                    const settings = track.getSettings();
+                    log(`  - 设置: ${JSON.stringify(settings, null, 2)}`);
+                });
+                
+                // 设置音频分析
+                setupAudioAnalysis();
+                
+                // 更新按钮状态
+                document.getElementById('start-audio').disabled = true;
+                document.getElementById('stop-audio').disabled = false;
+                
+            } catch (error) {
+                log(`❌ 音频采集失败: ${error.name} - ${error.message}`);
+                updateStatus('audio-status', `❌ 音频采集失败: ${error.message}`, 'error');
+            }
+        }
+
+        function setupAudioAnalysis() {
+            try {
+                // 创建音频上下文
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioContext.createAnalyser();
+                microphone = audioContext.createMediaStreamSource(audioStream);
+                
+                // 配置分析器
+                analyser.fftSize = 256;
+                const bufferLength = analyser.frequencyBinCount;
+                dataArray = new Uint8Array(bufferLength);
+                
+                // 连接音频节点
+                microphone.connect(analyser);
+                
+                log('音频分析器设置完成');
+                
+                // 开始可视化
+                visualizeAudio();
+                
+            } catch (error) {
+                log(`❌ 音频分析设置失败: ${error.message}`);
+            }
+        }
+
+        function visualizeAudio() {
+            const canvas = document.getElementById('audio-visualizer');
+            const ctx = canvas.getContext('2d');
+            
+            // 设置canvas尺寸
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            
+            function draw() {
+                if (!analyser || !dataArray) return;
+                
+                animationId = requestAnimationFrame(draw);
+                
+                // 获取音频数据
+                analyser.getByteFrequencyData(dataArray);
+                
+                // 计算音量
+                let sum = 0;
+                for (let i = 0; i < dataArray.length; i++) {
+                    sum += dataArray[i];
+                }
+                const average = sum / dataArray.length;
+                const volume = Math.round((average / 255) * 100);
+                
+                // 更新音量显示
+                document.getElementById('volume-bar').style.width = volume + '%';
+                document.getElementById('volume-text').textContent = volume + '%';
+                
+                // 绘制频谱
+                ctx.fillStyle = '#000';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                const barWidth = (canvas.width / dataArray.length) * 2.5;
+                let barHeight;
+                let x = 0;
+                
+                for (let i = 0; i < dataArray.length; i++) {
+                    barHeight = (dataArray[i] / 255) * canvas.height;
+                    
+                    const r = barHeight + 25 * (i / dataArray.length);
+                    const g = 250 * (i / dataArray.length);
+                    const b = 50;
+                    
+                    ctx.fillStyle = `rgb(${r},${g},${b})`;
+                    ctx.fillRect(x, canvas.height - barHeight, barWidth, barHeight);
+                    
+                    x += barWidth + 1;
+                }
+            }
+            
+            draw();
+        }
+
+        function stopAudioCapture() {
+            log('停止音频采集...');
+            
+            try {
+                // 停止动画
+                if (animationId) {
+                    cancelAnimationFrame(animationId);
+                    animationId = null;
+                }
+                
+                // 停止音频流
+                if (audioStream) {
+                    audioStream.getTracks().forEach(track => {
+                        track.stop();
+                        log(`停止音频轨道: ${track.label}`);
+                    });
+                    audioStream = null;
+                }
+                
+                // 关闭音频上下文
+                if (audioContext) {
+                    audioContext.close();
+                    audioContext = null;
+                }
+                
+                // 清理变量
+                analyser = null;
+                microphone = null;
+                dataArray = null;
+                
+                // 清空可视化
+                const canvas = document.getElementById('audio-visualizer');
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#000';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                // 重置音量显示
+                document.getElementById('volume-bar').style.width = '0%';
+                document.getElementById('volume-text').textContent = '0%';
+                
+                updateStatus('audio-status', '⏹️ 音频采集已停止', 'info');
+                
+                // 更新按钮状态
+                document.getElementById('start-audio').disabled = false;
+                document.getElementById('stop-audio').disabled = true;
+                
+                log('✅ 音频采集已完全停止');
+                
+            } catch (error) {
+                log(`❌ 停止音频采集时出错: ${error.message}`);
+            }
+        }
+
+        // 页面加载完成后自动检查权限
+        window.addEventListener('load', () => {
+            log('页面加载完成，开始初始化测试...');
+            checkPermissions();
+        });
+
+        // 页面卸载时清理资源
+        window.addEventListener('beforeunload', () => {
+            stopAudioCapture();
+        });
+    </script>
+</body>
+</html>

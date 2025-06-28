@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import './App.css';
-import VoiceControl from './components/VoiceControl';
+import ImprovedVoiceService from './services/ImprovedVoiceService';
+import VoiceChat from './components/VoiceChat';
 
 interface Device {
   id: string;
@@ -26,11 +27,14 @@ interface HomeData {
 
 function App() {
   const [homeData, setHomeData] = useState<HomeData>({ rooms: [], devices: [] });
-  const [view, setView] = useState('home'); // 'home', 'devices', 'scenes', 'status', 'settings', 'device-detail'
+  const [view, setView] = useState('home'); // 'home', 'devices', 'scenes', 'status', 'settings', 'device-detail', 'voice-debug'
   const [selectedDevice, setSelectedDevice] = useState<Device | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
-  const [isVoiceControlVisible, setIsVoiceControlVisible] = useState(false);
+  const [developerMode, setDeveloperMode] = useState(false);
+  const [voiceDebugInfo, setVoiceDebugInfo] = useState({ isListening: false, transcript: '', lastCommand: '', status: '待机中', engine: '未知' });
+  const [isVoiceChatActive, setIsVoiceChatActive] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
+  const voiceServiceRef = useRef<ImprovedVoiceService | null>(null);
 
   const WEBSOCKET_URL = 'ws://localhost:8766';
 
@@ -83,14 +87,86 @@ function App() {
     };
 
     connectWebSocket();
+    
+    // 初始化语音服务
+    if (!voiceServiceRef.current) {
+      voiceServiceRef.current = new ImprovedVoiceService();
+    }
 
     // 清理函数
     return () => {
       if (wsRef.current) {
         wsRef.current.close();
       }
+      if (voiceServiceRef.current) {
+        voiceServiceRef.current.stop();
+      }
     };
   }, [selectedDevice]);
+
+  // 当设备数据更新时，启动或更新语音服务
+  useEffect(() => {
+    if (voiceServiceRef.current) {
+      if (homeData && homeData.devices.length > 0) {
+        console.log('🎯 启动持续语音监听服务...');
+        voiceServiceRef.current.start(
+          homeData.devices,
+          homeData.rooms,
+          sendControlCommand,
+          // 调试回调函数 - 始终更新状态，不仅仅在开发者模式下
+          (debugInfo) => {
+            setVoiceDebugInfo(debugInfo);
+            // 如果监听成功启动，显示提示
+            if (debugInfo.isListening && debugInfo.isWakeWordActive && !debugInfo.error) {
+              console.log('✅ 持续语音监听已启动 - 可以说"小爱同学"来唤醒');
+            }
+          },
+          // 唤醒词检测回调
+          () => {
+            console.log('🎯 检测到唤醒词"小爱同学" - 自动打开语音控制界面');
+            setIsVoiceChatActive(true);
+            console.log('🎯 语音控制界面已激活');
+          }
+        );
+      } else {
+        // 即使没有设备数据，也启动语音服务以便调试
+        voiceServiceRef.current.start(
+          [],
+          [],
+          sendControlCommand,
+          // 调试回调函数 - 始终更新状态，不仅仅在开发者模式下
+          (debugInfo) => {
+            setVoiceDebugInfo(debugInfo);
+          },
+          // 唤醒词检测回调
+          () => {
+            console.log('🎯 App: 收到唤醒词回调，准备打开语音聊天界面');
+            setIsVoiceChatActive(true);
+            console.log('🎯 App: isVoiceChatActive 已设置为 true');
+          }
+        );
+      }
+    }
+  }, [homeData]);
+
+  // 确保语音服务在开发者模式开启时立即更新调试信息
+  useEffect(() => {
+    if (developerMode && voiceServiceRef.current) {
+      // 强制更新一次调试信息
+      voiceServiceRef.current.updateDebugInfo?.();
+    }
+  }, [developerMode]);
+
+  // 定期更新语音状态指示器（降低频率）
+  useEffect(() => {
+    const statusUpdateInterval = setInterval(() => {
+      if (voiceServiceRef.current && developerMode) {
+        voiceServiceRef.current.updateDebugInfo?.();
+      }
+    }, 3000); // 每3秒更新一次状态，且仅在开发者模式下
+
+    return () => clearInterval(statusUpdateInterval);
+  }, [developerMode]);
 
   const handleControlDevice = (deviceId: string, action: string, value?: any) => {
     console.log(`[控制设备] 设备ID: ${deviceId}, 动作: ${action}, 值: ${value}`);
@@ -108,6 +184,12 @@ function App() {
     } else {
       console.error('WebSocket连接未建立，无法发送控制命令');
     }
+  };
+
+  // 语音控制命令处理函数
+  const sendControlCommand = (deviceId: string, action: string, value?: any) => {
+    console.log(`[语音控制] 设备ID: ${deviceId}, 动作: ${action}, 值: ${value}`);
+    handleControlDevice(deviceId, action, value);
   };
 
   // 视图切换
@@ -128,8 +210,59 @@ function App() {
           {currentTime}
         </div>
 
-        <div className="main-controls">
-          <div className="control-grid">
+        {/* 语音识别状态指示器 - 只在开发者模式下显示 */}
+        {developerMode && (
+          <div className="voice-status-home">
+            <div className={`voice-indicator ${voiceDebugInfo.status === '正在监听' ? 'listening' : 'idle'}`}>
+              <span className="voice-icon">🎤</span>
+              <span className="voice-text">
+                {voiceDebugInfo.status === '正在监听' ? '语音识别中...' : '语音待机'}
+              </span>
+            </div>
+            {/* 语音监听状态指示器 */}
+            <div className={`px-3 py-1 rounded-full text-sm flex items-center space-x-1 ${
+              voiceDebugInfo?.isListening && voiceDebugInfo?.isWakeWordActive && !voiceDebugInfo?.error
+                ? 'bg-blue-100 text-blue-800' 
+                : voiceDebugInfo?.error
+                ? 'bg-red-100 text-red-800'
+                : 'bg-gray-100 text-gray-600'
+            }`}>
+              <span className={`w-2 h-2 rounded-full ${
+                voiceDebugInfo?.isListening && voiceDebugInfo?.isWakeWordActive && !voiceDebugInfo?.error
+                  ? 'bg-blue-500 animate-pulse' 
+                  : voiceDebugInfo?.error
+                  ? 'bg-red-500'
+                  : 'bg-gray-400'
+              }`}></span>
+              <span>
+                {voiceDebugInfo?.isListening && voiceDebugInfo?.isWakeWordActive && !voiceDebugInfo?.error
+                  ? '🎤 监听中' 
+                  : voiceDebugInfo?.error
+                  ? '❌ 监听失败'
+                  : '⏸️ 未监听'}
+              </span>
+            </div>
+          </div>
+        )}
+
+
+        
+        {voiceDebugInfo?.error && (
+            <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
+              <div className="flex items-center space-x-2">
+                <span className="text-red-500">❌</span>
+                <span className="text-red-800 font-medium">语音控制启动失败</span>
+              </div>
+              <p className="text-red-700 text-sm mt-1">
+                {voiceDebugInfo.error}
+              </p>
+              <p className="text-red-600 text-xs mt-2">
+                请检查浏览器麦克风权限设置，或尝试刷新页面重新启动语音服务。
+              </p>
+            </div>
+        )}
+
+        <div className="control-grid">
             <button className="control-btn" onClick={() => navigateTo('devices')}>
               <span className="btn-icon">⚡️</span>
               <span className="btn-text">设备</span>
@@ -142,16 +275,11 @@ function App() {
               <span className="btn-icon">📊</span>
               <span className="btn-text">状态</span>
             </button>
-            <button className="control-btn" onClick={() => setIsVoiceControlVisible(true)}>
-              <span className="btn-icon">🎤</span>
-              <span className="btn-text">语音</span>
-            </button>
             <button className="control-btn" onClick={() => navigateTo('settings')}>
               <span className="btn-icon">⚙️</span>
               <span className="btn-text">设置</span>
             </button>
           </div>
-        </div>
       </div>
     );
   };
@@ -444,37 +572,238 @@ function App() {
         <button className="back-btn" onClick={() => navigateTo('home')}>‹</button>
         <h3 className="view-title">设置</h3>
       </div>
-      <div className="setting-item">
-        <span>系统版本</span>
-        <span>v1.0.0</span>
+      <div className="settings-list">
+        <div className="setting-item">
+          <span>系统版本</span>
+          <span>v1.0.0</span>
+        </div>
+        <div className="setting-item">
+          <span>设备数量</span>
+          <span>{homeData.devices.length}</span>
+        </div>
+        <div className="setting-item">
+          <span>后端状态</span>
+          <span className="status-indicator">运行中</span>
+        </div>
+        <div className="setting-item">
+          <span>开发者模式</span>
+          <button 
+            className={`toggle-btn ${developerMode ? 'active' : 'inactive'}`}
+            onClick={() => setDeveloperMode(!developerMode)}
+          >
+            {developerMode ? '开启' : '关闭'}
+          </button>
+        </div>
+        {developerMode && (
+          <>
+            <div className="setting-item">
+              <span>当前语音引擎</span>
+              <span className="engine-name">{voiceDebugInfo.engine}</span>
+            </div>
+            <div className="setting-item">
+              <button 
+                className="engine-switch-btn"
+                onClick={() => {
+                  if (voiceServiceRef.current) {
+                    const success = voiceServiceRef.current.switchEngine();
+                    if (success) {
+                      alert('语音引擎切换成功！');
+                    } else {
+                      alert('没有可用的备用引擎');
+                    }
+                  }
+                }}
+              >
+                🔄 切换语音引擎
+              </button>
+            </div>
+            <div className="setting-item">
+              <button 
+                className="voice-debug-btn"
+                onClick={() => navigateTo('voice-debug')}
+              >
+                🎤 语音调试
+              </button>
+            </div>
+            <div className="setting-item">
+              <button 
+                className="toggle-btn inactive"
+                onClick={() => {
+                  setDeveloperMode(false);
+                  alert('已退出开发者模式');
+                }}
+              >
+                退出开发者模式
+              </button>
+            </div>
+          </>
+        )}
+        <div className="setting-item">
+          <button 
+            className="debug-btn"
+            onClick={() => window.open('file:///d:/Downloads/miha/project2721707-303809/debug.html', '_blank')}
+          >
+            🔧 调试工具
+          </button>
+        </div>
+        <div className="setting-item">
+          <button 
+            className="stop-btn"
+            onClick={() => {
+              if (confirm('确定要停止所有服务吗？这将关闭后端和模拟器。')) {
+                alert('请在命令行窗口中按任意键来停止所有服务。');
+              }
+            }}
+          >
+            ⏹️ 停止服务
+          </button>
+        </div>
       </div>
-      <div className="setting-item">
-        <span>设备数量</span>
-        <span>{homeData.devices.length}</span>
+    </div>
+  );
+
+  // 渲染语音调试视图
+  const renderVoiceDebugView = () => (
+    <div className="watch-view voice-debug-view">
+      <div className="view-header">
+        <button className="back-btn" onClick={() => navigateTo('settings')}>‹</button>
+        <h3 className="view-title">语音调试</h3>
       </div>
-      <div className="setting-item">
-        <span>后端状态</span>
-        <span className="status-indicator">运行中</span>
-      </div>
-      <div className="setting-item">
-        <button 
-          className="debug-btn"
-          onClick={() => window.open('file:///d:/Downloads/miha/project2721707-303809/debug.html', '_blank')}
-        >
-          🔧 调试工具
-        </button>
-      </div>
-      <div className="setting-item">
-        <button 
-          className="stop-btn"
-          onClick={() => {
-            if (confirm('确定要停止所有服务吗？这将关闭后端和模拟器。')) {
-              alert('请在命令行窗口中按任意键来停止所有服务。');
-            }
-          }}
-        >
-          ⏹️ 停止服务
-        </button>
+      <div className="voice-debug-content">
+        <div className="voice-engine-info">
+          <h4>当前引擎:</h4>
+          <p className="engine-name">{voiceDebugInfo.engine || '未知'}</p>
+        </div>
+        <div className="voice-status-indicator">
+          <div className={`status-dot ${voiceDebugInfo.status === '正在监听' ? 'active' : ''}`}></div>
+          <span>{voiceDebugInfo.status || '未启动'}</span>
+        </div>
+        <div className="voice-audio-status">
+          <h4>音频状态:</h4>
+          <p>监听状态: {voiceDebugInfo.isListening ? '✅ 正在监听' : '❌ 未监听'}</p>
+          <p>唤醒词模式: {voiceDebugInfo.isWakeWordActive ? '✅ 激活' : '❌ 未激活'}</p>
+        </div>
+        <div className="voice-transcript">
+          <h4>识别结果:</h4>
+          <p>{voiceDebugInfo.transcript || '(等待语音输入...)'}</p>
+        </div>
+        <div className="voice-command">
+          <h4>最后指令:</h4>
+          <p>{voiceDebugInfo.command || '(无)'}</p>
+        </div>
+        {voiceDebugInfo.error && (
+          <div className="voice-error">
+            <h4>错误信息:</h4>
+            <p className="error-text">{voiceDebugInfo.error}</p>
+          </div>
+        )}
+        <div className="voice-controls">
+          <button 
+            className="voice-test-btn"
+            onClick={() => {
+              if (voiceServiceRef.current) {
+                const success = voiceServiceRef.current.switchEngine();
+                if (success) {
+                  alert('语音引擎切换成功！');
+                } else {
+                  alert('没有可用的备用引擎');
+                }
+              }
+            }}
+          >
+            🔄 切换引擎
+          </button>
+          <button 
+            className="voice-test-btn"
+            onClick={() => {
+              if (voiceServiceRef.current) {
+                voiceServiceRef.current.updateDebugInfo();
+                alert('调试信息已刷新');
+              }
+            }}
+          >
+            🔄 刷新状态
+          </button>
+          <button 
+             className="voice-test-btn restart-btn"
+             onClick={async () => {
+               if (voiceServiceRef.current) {
+                 try {
+                   voiceServiceRef.current.stop();
+                   await new Promise(resolve => setTimeout(resolve, 1000));
+                   await voiceServiceRef.current.start(
+                     homeData.devices || [],
+                     homeData.rooms || [],
+                     sendControlCommand,
+                     (debugInfo) => {
+                       setVoiceDebugInfo(debugInfo);
+                     }
+                   );
+                   alert('语音服务重启成功！');
+                 } catch (error) {
+                   alert('重启失败: ' + (error instanceof Error ? error.message : '未知错误'));
+                 }
+               }
+             }}
+           >
+             🔄 重启服务
+           </button>
+           <button 
+             className="voice-test-btn permission-btn"
+             onClick={async () => {
+               if (voiceServiceRef.current) {
+                 try {
+                   const permission = await voiceServiceRef.current.checkMicrophonePermission();
+                   if (permission === 'granted') {
+                     alert('麦克风权限已授予');
+                   } else if (permission === 'denied') {
+                     alert('麦克风权限被拒绝，请在浏览器设置中手动允许');
+                   } else {
+                     const success = await voiceServiceRef.current.requestMicrophonePermission();
+                     if (success) {
+                       alert('麦克风权限获取成功！');
+                     } else {
+                       alert('麦克风权限获取失败，请检查设备和浏览器设备');
+                     }
+                   }
+                 } catch (error) {
+                   alert('权限检查失败: ' + (error instanceof Error ? error.message : '未知错误'));
+                 }
+               }
+             }}
+           >
+             🎤 检查权限
+           </button>
+           <button 
+             className="voice-test-btn test-btn"
+             onClick={() => {
+               if (voiceServiceRef.current) {
+                 // 模拟语音识别结果用于测试
+                 const testTranscript = '小爱同学';
+                 alert(`测试语音识别: "${testTranscript}"\n请查看控制台日志了解详细信息`);
+                 console.log('=== 语音识别测试 ===');
+                 console.log('当前引擎:', voiceDebugInfo.engine);
+                 console.log('监听状态:', voiceDebugInfo.isListening);
+                 console.log('唤醒词模式:', voiceDebugInfo.isWakeWordActive);
+                 console.log('==================');
+               }
+             }}
+           >
+             🧪 测试识别
+           </button>
+           
+           <button 
+             className="voice-test-btn"
+             onClick={() => {
+               if (voiceServiceRef.current) {
+                 voiceServiceRef.current.diagnoseAudioCapture?.();
+                 alert('音频诊断已开始，请查看控制台输出');
+               }
+             }}
+           >
+             🔍 诊断音频
+           </button>
+        </div>
       </div>
     </div>
   );
@@ -487,16 +816,28 @@ function App() {
         {view === 'device-detail' && renderDeviceDetailView()}
         {view === 'scenes' && renderPlaceholderView('场景控制')}
         {view === 'status' && renderStatusView()}
+        
+        {/* 语音对话界面 */}
+        {isVoiceChatActive && (
+          <VoiceChat
+            isActive={isVoiceChatActive}
+            onClose={() => {
+              console.log('🎯 VoiceChat关闭，恢复唤醒词监听模式');
+              setIsVoiceChatActive(false);
+              // 确保语音服务回到唤醒词监听模式
+              if (voiceServiceRef.current) {
+                voiceServiceRef.current.returnToWakeWordMode?.();
+              }
+            }}
+            voiceService={voiceServiceRef.current}
+            onControlDevice={sendControlCommand}
+            devices={homeData?.devices || []}
+            rooms={homeData?.rooms || []}
+          />
+        )}
         {view === 'settings' && renderSettingsView()}
+        {view === 'voice-debug' && renderVoiceDebugView()}
       </div>
-      
-      <VoiceControl
-        devices={homeData.devices}
-        rooms={homeData.rooms}
-        onControlDevice={handleControlDevice}
-        isVisible={isVoiceControlVisible}
-        onClose={() => setIsVoiceControlVisible(false)}
-      />
     </div>
   );
 }

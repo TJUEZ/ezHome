@@ -12,7 +12,9 @@
   "dependencies": {
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "mqtt": "^5.3.4"
+    "mqtt": "^5.3.4",
+    "vosk-browser": "^0.0.8",
+    "@types/audioworklet": "^0.0.29"
   },
   "devDependencies": {
     "@types/node": "^24.0.3",

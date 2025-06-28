@@ -25,10 +25,18 @@
       "name": "空调",
       "type": "ac",
       "roomId": "mcdeipjnwgo54hkbqkh",
-      "status": true,
+      "status": false,
       "createdAt": "2025-06-26T13:10:55.108Z",
-      "temperature": 19,
-      "value": 19
+      "temperature": 26,
+      "value": 26
+    },
+    {
+      "id": "mceze2tyfqrykofubl",
+      "name": "主人房 灯",
+      "type": "light",
+      "roomId": "mcdeipjnwgo54hkbqkh",
+      "status": false,
+      "createdAt": "2025-06-27T15:42:48.022Z"
     }
   ]
 }

@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>连续语音识别测试</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            max-width: 600px;
+            width: 90%;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .status-panel {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        .status-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .status-label {
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+
+        .status-value {
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 0.9em;
+        }
+
+        .status-active {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .status-inactive {
+            background: #f44336;
+            color: white;
+        }
+
+        .status-warning {
+            background: #ff9800;
+            color: white;
+        }
+
+        .control-panel {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #FF6B6B, #4ECDC4);
+            border: none;
+            color: white;
+            padding: 15px 30px;
+            font-size: 1.1em;
+            border-radius: 25px;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+
+        .btn:disabled {
+            background: #666;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .result-panel {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            min-height: 150px;
+        }
+
+        .result-title {
+            font-size: 1.3em;
+            margin-bottom: 15px;
+            color: #FFD700;
+        }
+
+        .result-content {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 15px;
+            min-height: 100px;
+            font-size: 1.1em;
+            line-height: 1.6;
+            border: 2px dashed rgba(255, 255, 255, 0.3);
+        }
+
+        .log-panel {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 15px;
+            padding: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .log-title {
+            font-size: 1.3em;
+            margin-bottom: 15px;
+            color: #FFD700;
+        }
+
+        .log-content {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            line-height: 1.4;
+            white-space: pre-wrap;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .listening-indicator {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .pulse {
+            width: 60px;
+            height: 60px;
+            background: #FF6B6B;
+            border-radius: 50%;
+            margin: 0 auto 10px;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1.2);
+                opacity: 0.7;
+            }
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .confidence-bar {
+            width: 100%;
+            height: 10px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 5px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ff4444, #ffaa00, #44ff44);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎤 连续语音识别</h1>
+        
+        <div class="status-panel">
+            <div class="status-item">
+                <span class="status-label">麦克风权限:</span>
+                <span id="micStatus" class="status-value status-inactive">未授权</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">语音识别:</span>
+                <span id="speechStatus" class="status-value status-inactive">未启动</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">连续监听:</span>
+                <span id="continuousStatus" class="status-value status-inactive">关闭</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">识别引擎:</span>
+                <span id="engineStatus" class="status-value status-warning">未选择</span>
+            </div>
+        </div>
+
+        <div class="control-panel">
+            <button id="initBtn" class="btn">初始化权限</button>
+            <button id="startBtn" class="btn" disabled>开始连续监听</button>
+            <button id="stopBtn" class="btn" disabled>停止监听</button>
+            <button id="clearBtn" class="btn">清空结果</button>
+        </div>
+
+        <div class="listening-indicator" id="listeningIndicator">
+            <div class="pulse"></div>
+            <div>正在监听...</div>
+        </div>
+
+        <div class="result-panel">
+            <div class="result-title">识别结果:</div>
+            <div class="result-content" id="resultContent">
+                (等待语音输入...)
+            </div>
+            <div class="confidence-bar">
+                <div class="confidence-fill" id="confidenceFill"></div>
+            </div>
+            <div style="margin-top: 10px; font-size: 0.9em; opacity: 0.8;">
+                置信度: <span id="confidenceText">0%</span>
+            </div>
+        </div>
+
+        <div class="log-panel">
+            <div class="log-title">系统日志:</div>
+            <div class="log-content" id="logContent"></div>
+        </div>
+    </div>
+
+    <script>
+        class ContinuousSpeechRecognition {
+            constructor() {
+                this.recognition = null;
+                this.isListening = false;
+                this.isContinuous = false;
+                this.permissionGranted = false;
+                this.restartTimeout = null;
+                this.silenceTimeout = null;
+                this.lastResultTime = Date.now();
+                
+                this.initElements();
+                this.bindEvents();
+                this.checkInitialPermissions();
+            }
+
+            initElements() {
+                this.micStatus = document.getElementById('micStatus');
+                this.speechStatus = document.getElementById('speechStatus');
+                this.continuousStatus = document.getElementById('continuousStatus');
+                this.engineStatus = document.getElementById('engineStatus');
+                this.initBtn = document.getElementById('initBtn');
+                this.startBtn = document.getElementById('startBtn');
+                this.stopBtn = document.getElementById('stopBtn');
+                this.clearBtn = document.getElementById('clearBtn');
+                this.listeningIndicator = document.getElementById('listeningIndicator');
+                this.resultContent = document.getElementById('resultContent');
+                this.logContent = document.getElementById('logContent');
+                this.confidenceFill = document.getElementById('confidenceFill');
+                this.confidenceText = document.getElementById('confidenceText');
+            }
+
+            bindEvents() {
+                this.initBtn.addEventListener('click', () => this.initializePermissions());
+                this.startBtn.addEventListener('click', () => this.startContinuousListening());
+                this.stopBtn.addEventListener('click', () => this.stopListening());
+                this.clearBtn.addEventListener('click', () => this.clearResults());
+                
+                // 页面可见性变化处理
+                document.addEventListener('visibilitychange', () => {
+                    if (document.hidden && this.isContinuous) {
+                        this.log('页面隐藏，暂停监听');
+                    } else if (!document.hidden && this.isContinuous) {
+                        this.log('页面显示，恢复监听');
+                        this.restartRecognition();
+                    }
+                });
+            }
+
+            async checkInitialPermissions() {
+                try {
+                    const result = await navigator.permissions.query({ name: 'microphone' });
+                    if (result.state === 'granted') {
+                        this.permissionGranted = true;
+                        this.updateMicStatus('已授权', 'active');
+                        this.initBtn.textContent = '权限已获取';
+                        this.initBtn.disabled = true;
+                        this.startBtn.disabled = false;
+                        this.log('检测到已有麦克风权限');
+                        this.initSpeechRecognition();
+                    } else {
+                        this.log('需要获取麦克风权限');
+                    }
+                } catch (error) {
+                    this.log('权限检查失败: ' + error.message);
+                }
+            }
+
+            async initializePermissions() {
+                try {
+                    this.log('正在请求麦克风权限...');
+                    
+                    const stream = await navigator.mediaDevices.getUserMedia({ 
+                        audio: {
+                            echoCancellation: true,
+                            noiseSuppression: true,
+                            autoGainControl: true
+                        } 
+                    });
+                    
+                    // 立即停止流，我们只需要权限
+                    stream.getTracks().forEach(track => track.stop());
+                    
+                    this.permissionGranted = true;
+                    this.updateMicStatus('已授权', 'active');
+                    this.initBtn.textContent = '权限已获取';
+                    this.initBtn.disabled = true;
+                    this.startBtn.disabled = false;
+                    
+                    this.log('麦克风权限获取成功');
+                    this.initSpeechRecognition();
+                    
+                } catch (error) {
+                    this.log('权限获取失败: ' + error.message);
+                    this.updateMicStatus('权限被拒绝', 'inactive');
+                }
+            }
+
+            initSpeechRecognition() {
+                if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                    this.log('浏览器不支持语音识别');
+                    this.updateEngineStatus('不支持', 'inactive');
+                    return;
+                }
+
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                this.recognition = new SpeechRecognition();
+                
+                // 配置语音识别
+                this.recognition.continuous = true;  // 连续识别
+                this.recognition.interimResults = true;  // 显示临时结果
+                this.recognition.lang = 'zh-CN';  // 中文识别
+                this.recognition.maxAlternatives = 1;
+                
+                this.setupRecognitionEvents();
+                this.updateEngineStatus('Web Speech API', 'active');
+                this.log('语音识别引擎初始化完成');
+            }
+
+            setupRecognitionEvents() {
+                this.recognition.onstart = () => {
+                    this.isListening = true;
+                    this.lastResultTime = Date.now();
+                    this.updateSpeechStatus('监听中', 'active');
+                    this.listeningIndicator.style.display = 'block';
+                    this.log('开始语音识别');
+                    
+                    // 设置静默超时检测
+                    this.setSilenceTimeout();
+                };
+
+                this.recognition.onresult = (event) => {
+                    this.lastResultTime = Date.now();
+                    let finalTranscript = '';
+                    let interimTranscript = '';
+                    let maxConfidence = 0;
+
+                    for (let i = event.resultIndex; i < event.results.length; i++) {
+                        const result = event.results[i];
+                        const transcript = result[0].transcript;
+                        const confidence = result[0].confidence || 0;
+                        
+                        maxConfidence = Math.max(maxConfidence, confidence);
+                        
+                        if (result.isFinal) {
+                            finalTranscript += transcript;
+                        } else {
+                            interimTranscript += transcript;
+                        }
+                    }
+
+                    // 更新置信度显示
+                    this.updateConfidence(maxConfidence);
+
+                    // 显示结果
+                    const displayText = finalTranscript || interimTranscript;
+                    if (displayText.trim()) {
+                        this.resultContent.textContent = displayText;
+                        
+                        if (finalTranscript) {
+                            this.log(`识别结果: "${finalTranscript}" (置信度: ${(maxConfidence * 100).toFixed(1)}%)`);
+                        }
+                    }
+                    
+                    // 重置静默超时
+                    this.setSilenceTimeout();
+                };
+
+                this.recognition.onerror = (event) => {
+                    this.log(`识别错误: ${event.error}`);
+                    
+                    if (event.error === 'no-speech') {
+                        this.log('未检测到语音，继续监听...');
+                        if (this.isContinuous) {
+                            this.scheduleRestart(1000);
+                        }
+                    } else if (event.error === 'audio-capture') {
+                        this.log('音频捕获失败，请检查麦克风');
+                        this.stopListening();
+                    } else if (event.error === 'not-allowed') {
+                        this.log('麦克风权限被拒绝');
+                        this.permissionGranted = false;
+                        this.updateMicStatus('权限被拒绝', 'inactive');
+                        this.stopListening();
+                    } else {
+                        if (this.isContinuous) {
+                            this.scheduleRestart(2000);
+                        }
+                    }
+                };
+
+                this.recognition.onend = () => {
+                    this.isListening = false;
+                    this.updateSpeechStatus('已停止', 'inactive');
+                    this.listeningIndicator.style.display = 'none';
+                    this.log('语音识别结束');
+                    
+                    // 清除超时
+                    if (this.silenceTimeout) {
+                        clearTimeout(this.silenceTimeout);
+                        this.silenceTimeout = null;
+                    }
+                    
+                    // 如果是连续模式且没有手动停止，则重启
+                    if (this.isContinuous && !this.manualStop) {
+                        this.scheduleRestart(500);
+                    }
+                };
+            }
+
+            setSilenceTimeout() {
+                if (this.silenceTimeout) {
+                    clearTimeout(this.silenceTimeout);
+                }
+                
+                // 30秒无语音输入则重启识别
+                this.silenceTimeout = setTimeout(() => {
+                    if (this.isContinuous && this.isListening) {
+                        this.log('长时间无语音输入，重启识别...');
+                        this.restartRecognition();
+                    }
+                }, 30000);
+            }
+
+            scheduleRestart(delay = 1000) {
+                if (this.restartTimeout) {
+                    clearTimeout(this.restartTimeout);
+                }
+                
+                this.restartTimeout = setTimeout(() => {
+                    if (this.isContinuous) {
+                        this.restartRecognition();
+                    }
+                }, delay);
+            }
+
+            restartRecognition() {
+                if (!this.isContinuous || !this.permissionGranted) return;
+                
+                try {
+                    if (this.isListening) {
+                        this.recognition.stop();
+                    }
+                    
+                    setTimeout(() => {
+                        if (this.isContinuous) {
+                            this.recognition.start();
+                        }
+                    }, 100);
+                } catch (error) {
+                    this.log('重启识别失败: ' + error.message);
+                    this.scheduleRestart(2000);
+                }
+            }
+
+            startContinuousListening() {
+                if (!this.permissionGranted || !this.recognition) {
+                    this.log('请先获取麦克风权限');
+                    return;
+                }
+
+                this.isContinuous = true;
+                this.manualStop = false;
+                this.updateContinuousStatus('开启', 'active');
+                this.startBtn.disabled = true;
+                this.stopBtn.disabled = false;
+                
+                this.log('开始连续语音监听模式');
+                
+                try {
+                    this.recognition.start();
+                } catch (error) {
+                    this.log('启动识别失败: ' + error.message);
+                    this.scheduleRestart(1000);
+                }
+            }
+
+            stopListening() {
+                this.isContinuous = false;
+                this.manualStop = true;
+                
+                // 清除所有超时
+                if (this.restartTimeout) {
+                    clearTimeout(this.restartTimeout);
+                    this.restartTimeout = null;
+                }
+                if (this.silenceTimeout) {
+                    clearTimeout(this.silenceTimeout);
+                    this.silenceTimeout = null;
+                }
+                
+                if (this.recognition && this.isListening) {
+                    this.recognition.stop();
+                }
+                
+                this.updateContinuousStatus('关闭', 'inactive');
+                this.updateSpeechStatus('已停止', 'inactive');
+                this.listeningIndicator.style.display = 'none';
+                this.startBtn.disabled = false;
+                this.stopBtn.disabled = true;
+                
+                this.log('停止连续语音监听');
+            }
+
+            clearResults() {
+                this.resultContent.textContent = '(等待语音输入...)';
+                this.logContent.textContent = '';
+                this.updateConfidence(0);
+                this.log('清空结果和日志');
+            }
+
+            updateMicStatus(text, status) {
+                this.micStatus.textContent = text;
+                this.micStatus.className = `status-value status-${status}`;
+            }
+
+            updateSpeechStatus(text, status) {
+                this.speechStatus.textContent = text;
+                this.speechStatus.className = `status-value status-${status}`;
+            }
+
+            updateContinuousStatus(text, status) {
+                this.continuousStatus.textContent = text;
+                this.continuousStatus.className = `status-value status-${status}`;
+            }
+
+            updateEngineStatus(text, status) {
+                this.engineStatus.textContent = text;
+                this.engineStatus.className = `status-value status-${status}`;
+            }
+
+            updateConfidence(confidence) {
+                const percentage = Math.round(confidence * 100);
+                this.confidenceFill.style.width = percentage + '%';
+                this.confidenceText.textContent = percentage + '%';
+            }
+
+            log(message) {
+                const timestamp = new Date().toLocaleTimeString();
+                const logMessage = `[${timestamp}] ${message}\n`;
+                this.logContent.textContent += logMessage;
+                this.logContent.scrollTop = this.logContent.scrollHeight;
+                console.log(logMessage.trim());
+            }
+        }
+
+        // 初始化应用
+        document.addEventListener('DOMContentLoaded', () => {
+            new ContinuousSpeechRecognition();
+        });
+    </script>
+</body>
+</html>
