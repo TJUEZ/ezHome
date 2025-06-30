@@ -18,8 +18,14 @@ if %errorlevel% neq 0 (
 )
 
 echo.
-echo [1/3] 正在安装所有依赖...
-echo      - 前端 (ui)
+echo [1/3] 正在快速安装所有依赖...
+echo      - 启动并行安装进程...
+
+REM 并行安装Python依赖
+start /min "Installing Python Backend" cmd /c "cd python_backend && pip install -r requirements.txt && echo Backend deps installed > ..\backend_done.tmp"
+start /min "Installing STM32 Simulator" cmd /c "cd stm32_simulator && pip install -r requirements.txt && echo Simulator deps installed > ..\simulator_done.tmp"
+
+echo      - 安装前端依赖 (npm)...
 cd ui
 call npm install --legacy-peer-deps
 if %errorlevel% neq 0 (
@@ -29,25 +35,15 @@ if %errorlevel% neq 0 (
 )
 cd ..
 
-echo      - 模拟器 (stm32_simulator)
-cd stm32_simulator
-call pip install -r requirements.txt
-if %errorlevel% neq 0 (
-    echo 错误：安装模拟器依赖失败
-    pause
-    exit /b 1
-)
-cd ..
+echo      - 等待Python依赖安装完成...
+:wait_python_deps
+timeout /t 1 /nobreak > nul
+if not exist "backend_done.tmp" goto wait_python_deps
+if not exist "simulator_done.tmp" goto wait_python_deps
 
-echo      - 后端 (python_backend)
-cd python_backend
-call pip install -r requirements.txt
-if %errorlevel% neq 0 (
-    echo 错误：安装后端依赖失败
-    pause
-    exit /b 1
-)
-cd ..
+REM 清理临时文件
+del /q backend_done.tmp simulator_done.tmp 2>nul
+echo      - 所有依赖安装完成！
 
 echo.
 echo [2/3] 正在按顺序启动所有服务...
@@ -55,16 +51,17 @@ echo [2/3] 正在按顺序启动所有服务...
 echo      - 正在启动 Python 后端服务...
 start /min "Python Backend" cmd /c "python python_backend/main.py"
 
-echo      - 等待 10 秒, 确保后端服务已完全启动...
-timeout /t 10 /nobreak > nul
+echo      - 等待 3 秒, 确保后端服务基本启动...
+timeout /t 3 /nobreak > nul
 
-echo      - 正在启动 STM32 模拟器...
+echo      - 正在并行启动 STM32 模拟器和前端服务器...
 start /min "STM32 Simulator" cmd /c "cd stm32_simulator && python simulator.py"
-
-echo      - 正在启动前端开发服务器 (Vite)...
 cd ui
-start /min "Frontend UI" cmd /k "npm run dev"
+start /min "Frontend UI" cmd /c "npm run dev"
 cd ..
+
+echo      - 等待 2 秒, 让服务完成初始化...
+timeout /t 2 /nobreak > nul
 
 echo.
 echo [3/3] 正在打开浏览器界面和监控服务...
@@ -98,4 +95,4 @@ pause >nul
 REM 用户按键后停止所有服务
 echo.
 echo 正在停止所有服务...
-call stop_all.bat
+call enhanced_cleanup.bat

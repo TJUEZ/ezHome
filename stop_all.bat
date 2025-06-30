@@ -24,7 +24,15 @@ if %errorlevel% equ 0 (
 REM 停止可能的npm进程
 taskkill /f /im npm.cmd 2>nul
 
-echo [3/3] 清理完成。
+REM 关闭特定标题的窗口
+echo [3/3] 关闭相关窗口...
+taskkill /f /fi "WINDOWTITLE:Frontend UI*" 2>nul
+taskkill /f /fi "WINDOWTITLE:Service Monitor*" 2>nul
+taskkill /f /fi "WINDOWTITLE:STM32 Simulator*" 2>nul
+taskkill /f /fi "WINDOWTITLE:Python Backend*" 2>nul
+echo      ✓ 相关窗口已关闭
+
+echo [4/4] 清理完成。
 echo.
 echo 所有智能家居控制系统服务已停止。
 echo.

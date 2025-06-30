@@ -257,7 +257,7 @@ const VoiceChat: React.FC<VoiceChatProps> = ({ isActive, onClose, voiceService, 
       addMessage('system', '🎤 正在启动语音识别...', 'pending');
       
       // 启动语音监听
-      voiceService.startCommandListening(
+      const success = await voiceService.startCommandListening(
         (transcript: string, isFinal: boolean) => {
           console.log('VoiceChat收到语音结果:', transcript, '最终:', isFinal);
           
@@ -306,9 +306,31 @@ const VoiceChat: React.FC<VoiceChatProps> = ({ isActive, onClose, voiceService, 
         }
       );
       
-      // 设置初始监听状态
-      setIsListening(true);
-      console.log('✅ VoiceChat: 语音监听启动完成');
+      // 检查启动是否成功
+      if (success !== false) {
+        // 设置初始监听状态
+        setIsListening(true);
+        console.log('✅ VoiceChat: 语音监听启动完成');
+        
+        // 如果没有立即收到语音结果，显示成功消息
+        setTimeout(() => {
+          if (isListening) {
+            setMessages(prev => {
+              const updated = [...prev];
+              if (updated.length > 0 && updated[updated.length - 1].content.includes('正在启动语音识别')) {
+                updated[updated.length - 1] = {
+                  ...updated[updated.length - 1],
+                  content: '✅ 语音识别已启动，请开始说话...',
+                  status: 'success'
+                };
+              }
+              return updated;
+            });
+          }
+        }, 1000);
+      } else {
+        throw new Error('语音服务启动失败');
+      }
     } catch (error) {
       console.error('启动语音监听失败:', error);
       addMessage('system', '❌ 启动语音监听失败\n\n可能原因：\n• 麦克风权限未授予\n• 浏览器不支持语音识别\n• 网络连接问题\n\n请检查浏览器设置并刷新页面重试', 'error');

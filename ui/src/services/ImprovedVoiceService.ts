@@ -221,8 +221,14 @@ class WebSpeechEngine implements VoiceEngine {
   }
   
   private setSilenceTimeout(): void {
-    // 使用新的超时管理器
-    this.timeoutManager.set('silence', () => {
+    // 清除之前的静默超时
+    if (this.silenceTimeout) {
+      clearTimeout(this.silenceTimeout);
+      this.silenceTimeout = null;
+    }
+    
+    // 设置新的静默超时
+    this.silenceTimeout = setTimeout(() => {
       if (this.isContinuous && this.isListening) {
         console.log('长时间无语音输入，重启识别...');
         this.restartRecognition();
@@ -238,8 +244,14 @@ class WebSpeechEngine implements VoiceEngine {
       return;
     }
     
-    // 使用新的超时管理器
-    this.timeoutManager.set('restart', () => {
+    // 清除之前的重启超时
+    if (this.restartTimeout) {
+      clearTimeout(this.restartTimeout);
+      this.restartTimeout = null;
+    }
+    
+    // 设置新的重启超时
+    this.restartTimeout = setTimeout(() => {
       if (this.isContinuous) {
         this.lastRestartTime = Date.now();
         this.restartRecognition();

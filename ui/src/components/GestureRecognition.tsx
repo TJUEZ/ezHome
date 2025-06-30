@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import * as tf from '@tensorflow/tfjs';
 import '@tensorflow/tfjs-backend-webgl';
+import { GestureBindingManager, GestureBinding, GestureLearningSession } from '../services/GestureBindingManager';
 
 // MediaPipe Hands 类型定义
 interface HandLandmark {
@@ -24,6 +25,10 @@ interface GestureRecognitionProps {
   onGestureDetected: (gesture: string, confidence: number) => void;
   isActive: boolean;
   onError?: (error: string) => void;
+  gestureBindingManager?: GestureBindingManager;
+  onControlDevice?: (deviceId: string, action: string, value?: any) => Promise<void>;
+  isLearningMode?: boolean;
+  onLearningComplete?: () => void;
 }
 
 // 手势类型定义
@@ -43,7 +48,11 @@ type GestureType = typeof GESTURE_TYPES[keyof typeof GESTURE_TYPES];
 const GestureRecognition: React.FC<GestureRecognitionProps> = ({
   onGestureDetected,
   isActive,
-  onError
+  onError,
+  gestureBindingManager,
+  onControlDevice,
+  isLearningMode = false,
+  onLearningComplete
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -52,6 +61,8 @@ const GestureRecognition: React.FC<GestureRecognitionProps> = ({
   const [confidence, setConfidence] = useState<number>(0);
   const [fps, setFps] = useState<number>(0);
   const [gestureHistory, setGestureHistory] = useState<GestureResult[]>([]);
+  const [learningSession, setLearningSession] = useState<GestureLearningSession | null>(null);
+  const [isMonitoring, setIsMonitoring] = useState(false);
   
   // MediaPipe Hands 实例
   const handsRef = useRef<any>(null);
@@ -146,7 +157,7 @@ const GestureRecognition: React.FC<GestureRecognitionProps> = ({
       // 识别手势
       const gesture = recognizeGesture(results.multiHandLandmarks);
       if (gesture) {
-        processGestureResult(gesture);
+        processGestureResult(gesture, results.multiHandLandmarks);
       }
     }
     
@@ -312,7 +323,7 @@ const GestureRecognition: React.FC<GestureRecognitionProps> = ({
   };
 
   // 处理手势识别结果
-  const processGestureResult = (gestureResult: GestureResult) => {
+  const processGestureResult = async (gestureResult: GestureResult, handLandmarks?: HandLandmark[][]) => {
     const now = Date.now();
     
     // 检查冷却时间
@@ -347,6 +358,35 @@ const GestureRecognition: React.FC<GestureRecognitionProps> = ({
         
         setCurrentGesture(dominantGesture[0]);
         setConfidence(avgConfidence);
+        
+        // 如果是学习模式，添加样本到学习会话
+        if (isLearningMode && learningSession && gestureBindingManager) {
+          const gestureData = {
+            type: dominantGesture[0] as GestureType,
+            confidence: avgConfidence,
+            landmarks: handLandmarks,
+            timestamp: now
+          };
+          
+          const success = gestureBindingManager.addGestureSample(gestureData);
+          if (success && onLearningComplete) {
+            // 检查学习是否完成
+            const session = gestureBindingManager.getCurrentLearningSession();
+            if (!session) {
+              onLearningComplete();
+            }
+          }
+        }
+        
+        // 如果是监控模式，处理手势绑定
+        if (isMonitoring && gestureBindingManager && onControlDevice) {
+          await gestureBindingManager.handleDetectedGesture(
+            dominantGesture[0] as GestureType,
+            avgConfidence,
+            handLandmarks ? { landmarks: handLandmarks, timestamp: now } : undefined,
+            onControlDevice
+          );
+        }
         
         // 触发回调
         onGestureDetected(dominantGesture[0], avgConfidence);
@@ -390,6 +430,37 @@ const GestureRecognition: React.FC<GestureRecognitionProps> = ({
     
     animationFrameRef.current = requestAnimationFrame(processFrame);
   }, [isActive]);
+
+  // 监听学习会话状态
+  useEffect(() => {
+    if (gestureBindingManager) {
+      const checkLearningSession = () => {
+        const session = gestureBindingManager.getCurrentLearningSession();
+        setLearningSession(session);
+      };
+      
+      const interval = setInterval(checkLearningSession, 500);
+      return () => clearInterval(interval);
+    }
+  }, [gestureBindingManager]);
+
+  // 监听监控状态
+  useEffect(() => {
+    if (gestureBindingManager && isActive && !isLearningMode) {
+      gestureBindingManager.startMonitoring(
+        (gesture, binding) => {
+          console.log('手势检测到:', gesture, binding);
+        },
+        (command, success) => {
+          console.log('指令执行:', command, success ? '成功' : '失败');
+        }
+      );
+      setIsMonitoring(true);
+    } else if (gestureBindingManager) {
+      gestureBindingManager.stopMonitoring();
+      setIsMonitoring(false);
+    }
+  }, [gestureBindingManager, isActive, isLearningMode]);
 
   // 初始化
   useEffect(() => {
@@ -460,13 +531,32 @@ const GestureRecognition: React.FC<GestureRecognitionProps> = ({
           ref={canvasRef}
           className="gesture-canvas"
         />
+        
+        {/* 学习模式覆盖层 */}
+        {isLearningMode && learningSession && (
+          <div className="learning-overlay">
+            <div className="learning-info">
+              <h4>学习模式</h4>
+              <p>手势: {learningSession.gestureName}</p>
+              <p>样本: {learningSession.samples.length}/3</p>
+              <div className="learning-progress">
+                <div 
+                  className="progress-fill"
+                  style={{ width: `${(learningSession.samples.length / 3) * 100}%` }}
+                ></div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
       
       <div className="gesture-info">
         <div className="status-indicator">
           <span className={`status-dot ${isInitialized ? 'active' : 'inactive'}`} />
           <span className="status-text">
-            {isInitialized ? '识别中' : '初始化中...'}
+            {isLearningMode ? '学习模式' :
+             isMonitoring ? '监控中' :
+             isInitialized ? '识别中' : '初始化中...'}
           </span>
         </div>
         
@@ -479,6 +569,11 @@ const GestureRecognition: React.FC<GestureRecognitionProps> = ({
         
         <div className="performance-info">
           <span className="fps">FPS: {fps}</span>
+          {gestureBindingManager && (
+            <span className="bindings-count">
+              绑定: {gestureBindingManager.getActiveBindings().length}
+            </span>
+          )}
         </div>
       </div>
     </div>

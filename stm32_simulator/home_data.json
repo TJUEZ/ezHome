@@ -1,42 +1,42 @@
 {
   "rooms": [
     {
-      "id": "mcddvi35wjskw3pfqq8",
+      "id": "mcivqin2cknlkcnaugn",
       "name": "客厅",
-      "createdAt": "2025-06-26T12:52:43.217Z"
+      "createdAt": "2025-06-30T09:11:34.622Z"
     },
     {
-      "id": "mcdeipjnwgo54hkbqkh",
-      "name": "主人房",
-      "createdAt": "2025-06-26T13:10:45.971Z"
+      "id": "mcivqrp89z3bsbjj7s",
+      "name": "卧室",
+      "createdAt": "2025-06-30T09:11:46.364Z"
     }
   ],
   "devices": [
     {
-      "id": "mcddvofsgvu1cccysg5",
-      "name": "1号",
-      "type": "socket",
-      "roomId": "mcddvi35wjskw3pfqq8",
-      "status": true,
-      "createdAt": "2025-06-26T12:52:51.448Z"
-    },
-    {
-      "id": "mcdeiwlg5cpulhlz9g7",
-      "name": "空调",
-      "type": "ac",
-      "roomId": "mcdeipjnwgo54hkbqkh",
-      "status": true,
-      "createdAt": "2025-06-26T13:10:55.108Z",
-      "temperature": 18,
-      "value": 18
-    },
-    {
-      "id": "mceze2tyfqrykofubl",
-      "name": "主人房 灯",
+      "id": "mcivqnobf21cdrk4ff4",
+      "name": "灯泡",
       "type": "light",
-      "roomId": "mcdeipjnwgo54hkbqkh",
-      "status": true,
-      "createdAt": "2025-06-27T15:42:48.022Z"
+      "roomId": "mcivqin2cknlkcnaugn",
+      "status": false,
+      "createdAt": "2025-06-30T09:11:41.147Z"
+    },
+    {
+      "id": "mcivqwt1sd1690xd36p",
+      "name": "卧室空调",
+      "type": "ac",
+      "roomId": "mcivqrp89z3bsbjj7s",
+      "status": false,
+      "createdAt": "2025-06-30T09:11:52.981Z",
+      "temperature": 26,
+      "value": 26
+    },
+    {
+      "id": "mcivr2linwzprkfjeln",
+      "name": "卧室插座",
+      "type": "socket",
+      "roomId": "mcivqrp89z3bsbjj7s",
+      "status": false,
+      "createdAt": "2025-06-30T09:12:00.486Z"
     }
   ]
 }

@@ -2,6 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import './App.css';
 import ImprovedVoiceService from './services/ImprovedVoiceService';
 import VoiceChat from './components/VoiceChat';
+import SimpleGestureInterface from './components/SimpleGestureInterface';
+import DeviceManager from './components/DeviceManager';
+import { GestureBindingManager } from './services/GestureBindingManager';
+import { SmartCommandManager } from './services/SmartCommandManager';
 
 interface Device {
   id: string;
@@ -27,14 +31,18 @@ interface HomeData {
 
 function App() {
   const [homeData, setHomeData] = useState<HomeData>({ rooms: [], devices: [] });
-  const [view, setView] = useState('home'); // 'home', 'devices', 'scenes', 'status', 'settings', 'device-detail', 'voice-debug'
+  const [view, setView] = useState('home'); // 'home', 'devices', 'scenes', 'status', 'settings', 'device-detail', 'voice-debug', 'gesture-config'
   const [selectedDevice, setSelectedDevice] = useState<Device | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
   const [developerMode, setDeveloperMode] = useState(false);
   const [voiceDebugInfo, setVoiceDebugInfo] = useState({ isListening: false, transcript: '', lastCommand: '', status: '待机中', engine: '未知' });
   const [isVoiceChatActive, setIsVoiceChatActive] = useState(false);
+  const [showDeviceManager, setShowDeviceManager] = useState(false);
+
   const wsRef = useRef<WebSocket | null>(null);
   const voiceServiceRef = useRef<ImprovedVoiceService | null>(null);
+  const gestureBindingManagerRef = useRef<GestureBindingManager | null>(null);
+  const smartCommandManagerRef = useRef<SmartCommandManager | null>(null);
 
   const WEBSOCKET_URL = 'ws://localhost:8766';
 
@@ -93,60 +101,84 @@ function App() {
       voiceServiceRef.current = new ImprovedVoiceService();
     }
 
-    // 清理函数
+    // 初始化智能指令管理器（如果有数据则传入）
+    if (!smartCommandManagerRef.current) {
+      smartCommandManagerRef.current = new SmartCommandManager(
+        homeData?.rooms || [],
+        homeData?.devices || []
+      );
+    }
+
+    // 初始化手势绑定管理器（需要传入SmartCommandManager实例）
+    if (!gestureBindingManagerRef.current && smartCommandManagerRef.current) {
+      gestureBindingManagerRef.current = new GestureBindingManager(smartCommandManagerRef.current);
+    }
+
+    // 清理函数 - 只在组件卸载时清理，不在页面切换时清理
     return () => {
       if (wsRef.current) {
         wsRef.current.close();
       }
-      if (voiceServiceRef.current) {
-        voiceServiceRef.current.stop();
-      }
+      // 注释掉语音服务和手势服务的停止，保持它们始终运行
+      // if (voiceServiceRef.current) {
+      //   voiceServiceRef.current.stop();
+      // }
+      // if (gestureBindingManagerRef.current) {
+      //   gestureBindingManagerRef.current.stopMonitoring();
+      // }
     };
   }, [selectedDevice]);
 
-  // 当设备数据更新时，启动或更新语音服务（优化：避免频繁重启）
+  // 当设备数据更新时，启动或更新语音服务和智能指令管理器（优化：避免频繁重启）
   useEffect(() => {
-    if (voiceServiceRef.current && homeData) {
-      // 检查是否已经在运行相同配置的服务
-      const currentDeviceCount = homeData.devices?.length || 0;
-      const currentRoomCount = homeData.rooms?.length || 0;
+    if (homeData && homeData.devices && homeData.rooms) {
+      // 更新智能指令管理器的数据
+      if (smartCommandManagerRef.current) {
+        smartCommandManagerRef.current.updateData(homeData.rooms, homeData.devices);
+      }
       
-      // 只有在设备或房间数量发生变化时才重新启动服务
-      const shouldRestart = !voiceServiceRef.current.isRunning || 
-                           voiceServiceRef.current.lastDeviceCount !== currentDeviceCount ||
-                           voiceServiceRef.current.lastRoomCount !== currentRoomCount;
-      
-      if (shouldRestart) {
-        console.log('🎯 启动/更新持续语音监听服务...', {
-          devices: currentDeviceCount,
-          rooms: currentRoomCount
-        });
+      if (voiceServiceRef.current) {
+        // 检查是否已经在运行相同配置的服务
+        const currentDeviceCount = homeData.devices?.length || 0;
+        const currentRoomCount = homeData.rooms?.length || 0;
         
-        voiceServiceRef.current.start(
-          homeData.devices || [],
-          homeData.rooms || [],
-          sendControlCommand,
-          // 调试回调函数 - 始终更新状态，不仅仅在开发者模式下
-          (debugInfo) => {
-            setVoiceDebugInfo(debugInfo);
-            // 如果监听成功启动，显示提示
-            if (debugInfo.isListening && debugInfo.isWakeWordActive && !debugInfo.error) {
-              console.log('✅ 持续语音监听已启动 - 可以说"小爱同学"来唤醒');
+        // 只有在设备或房间数量发生变化时才重新启动服务
+        const shouldRestart = !voiceServiceRef.current.isRunning || 
+                             voiceServiceRef.current.lastDeviceCount !== currentDeviceCount ||
+                             voiceServiceRef.current.lastRoomCount !== currentRoomCount;
+        
+        if (shouldRestart) {
+          console.log('🎯 启动/更新持续语音监听服务...', {
+            devices: currentDeviceCount,
+            rooms: currentRoomCount
+          });
+          
+          voiceServiceRef.current.start(
+            homeData.devices || [],
+            homeData.rooms || [],
+            sendControlCommand,
+            // 调试回调函数 - 始终更新状态，不仅仅在开发者模式下
+            (debugInfo) => {
+              setVoiceDebugInfo(debugInfo);
+              // 如果监听成功启动，显示提示
+              if (debugInfo.isListening && debugInfo.isWakeWordActive && !debugInfo.error) {
+                console.log('✅ 持续语音监听已启动 - 可以说"小爱同学"来唤醒');
+              }
+            },
+            // 唤醒词检测回调
+            () => {
+              console.log('🎯 检测到唤醒词"小爱同学" - 自动打开语音控制界面');
+              setIsVoiceChatActive(true);
+              console.log('🎯 语音控制界面已激活');
             }
-          },
-          // 唤醒词检测回调
-          () => {
-            console.log('🎯 检测到唤醒词"小爱同学" - 自动打开语音控制界面');
-            setIsVoiceChatActive(true);
-            console.log('🎯 语音控制界面已激活');
-          }
-        );
-        
-        // 记录当前配置
-        voiceServiceRef.current.lastDeviceCount = currentDeviceCount;
-        voiceServiceRef.current.lastRoomCount = currentRoomCount;
-      } else {
-        console.log('🔄 语音服务配置未变化，跳过重启');
+          );
+          
+          // 记录当前配置
+          voiceServiceRef.current.lastDeviceCount = currentDeviceCount;
+          voiceServiceRef.current.lastRoomCount = currentRoomCount;
+        } else {
+          console.log('🔄 语音服务配置未变化，跳过重启');
+        }
       }
     }
   }, [homeData]);
@@ -192,6 +224,23 @@ function App() {
   const sendControlCommand = (deviceId: string, action: string, value?: any) => {
     console.log(`[语音控制] 设备ID: ${deviceId}, 动作: ${action}, 值: ${value}`);
     handleControlDevice(deviceId, action, value);
+  };
+
+  // 发送设备数据更新到后端
+  const sendDeviceUpdate = (data?: HomeData) => {
+    const dataToSend = data || homeData;
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      const updateMessage = {
+        type: 'update_data',
+        data: dataToSend,
+        timestamp: Date.now()
+      };
+      
+      wsRef.current.send(JSON.stringify(updateMessage));
+      console.log('发送数据更新:', updateMessage);
+    } else {
+      console.warn('WebSocket未连接，无法发送数据更新');
+    }
   };
 
   // 视图切换
@@ -289,13 +338,13 @@ function App() {
               <span className="btn-icon">⚡️</span>
               <span className="btn-text">设备</span>
             </button>
-            <button className="control-btn" onClick={() => navigateTo('scenes')}>
-              <span className="btn-icon">🎛️</span>
-              <span className="btn-text">场景</span>
+            <button className="control-btn" onClick={() => setShowDeviceManager(true)}>
+              <span className="btn-icon">🏠</span>
+              <span className="btn-text">管理</span>
             </button>
-            <button className="control-btn" onClick={() => navigateTo('status')}>
-              <span className="btn-icon">📊</span>
-              <span className="btn-text">状态</span>
+            <button className="control-btn" onClick={() => navigateTo('gesture-watch')}>
+              <span className="btn-icon">👋</span>
+              <span className="btn-text">手势识别</span>
             </button>
             <button className="control-btn" onClick={() => navigateTo('settings')}>
               <span className="btn-icon">⚙️</span>
@@ -673,11 +722,41 @@ function App() {
             className="stop-btn"
             onClick={() => {
               if (confirm('确定要停止所有服务吗？这将关闭后端和模拟器。')) {
-                alert('请在命令行窗口中按任意键来停止所有服务。');
+                // 尝试通过WebSocket发送停止命令
+                if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+                  wsRef.current.send(JSON.stringify({
+                    type: 'shutdown_request',
+                    timestamp: Date.now()
+                  }));
+                  alert('已发送停止命令到后端服务。如果服务未自动关闭，请在命令行窗口中按任意键手动停止。');
+                } else {
+                  alert('无法连接到后端服务。请在命令行窗口中按任意键来停止所有服务。');
+                }
               }
             }}
           >
             ⏹️ 停止服务
+          </button>
+        </div>
+        <div className="setting-item">
+          <button 
+            className="cleanup-btn"
+            onClick={() => {
+              if (confirm('确定要清理所有终端窗口吗？')) {
+                // 尝试通过WebSocket发送清理命令
+                if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+                  wsRef.current.send(JSON.stringify({
+                    type: 'cleanup_terminals',
+                    timestamp: Date.now()
+                  }));
+                  alert('已发送终端清理命令。');
+                } else {
+                  alert('无法连接到后端服务进行自动清理。');
+                }
+              }
+            }}
+          >
+            🧹 清理终端
           </button>
         </div>
       </div>
@@ -828,7 +907,70 @@ function App() {
         {view === 'device-detail' && renderDeviceDetailView()}
         {view === 'scenes' && renderPlaceholderView('场景控制')}
         {view === 'status' && renderStatusView()}
+        {view === 'gesture-watch' && (
+           <SimpleGestureInterface
+             onClose={() => setView('home')}
+           />
+         )}
         
+
+        
+        {/* 设备管理器界面 */}
+         {showDeviceManager && (
+           <DeviceManager
+             rooms={homeData?.rooms || []}
+             devices={homeData?.devices || []}
+             onAddRoom={(roomName) => {
+               const newRoom = {
+                 id: Date.now().toString(36) + Math.random().toString(36).substr(2),
+                 name: roomName,
+                 createdAt: new Date().toISOString()
+               };
+               const newHomeData = {
+                 ...homeData,
+                 rooms: [...(homeData?.rooms || []), newRoom]
+               };
+               setHomeData(newHomeData);
+               localStorage.setItem('homeData', JSON.stringify(newHomeData));
+               sendDeviceUpdate(newHomeData);
+             }}
+             onAddDevice={(device) => {
+               const newDevice = {
+                 ...device,
+                 id: Date.now().toString(36) + Math.random().toString(36).substr(2),
+                 createdAt: new Date().toISOString()
+               };
+               const newHomeData = {
+                 ...homeData,
+                 devices: [...(homeData?.devices || []), newDevice]
+               };
+               setHomeData(newHomeData);
+               localStorage.setItem('homeData', JSON.stringify(newHomeData));
+               sendDeviceUpdate(newHomeData);
+             }}
+             onDeleteRoom={(roomId) => {
+               const newHomeData = {
+                 ...homeData,
+                 rooms: (homeData?.rooms || []).filter(room => room.id !== roomId),
+                 devices: (homeData?.devices || []).filter(device => device.roomId !== roomId)
+               };
+               setHomeData(newHomeData);
+               localStorage.setItem('homeData', JSON.stringify(newHomeData));
+               sendDeviceUpdate(newHomeData);
+             }}
+             onDeleteDevice={(deviceId) => {
+               const newHomeData = {
+                 ...homeData,
+                 devices: (homeData?.devices || []).filter(device => device.id !== deviceId)
+               };
+               setHomeData(newHomeData);
+               localStorage.setItem('homeData', JSON.stringify(newHomeData));
+               sendDeviceUpdate(newHomeData);
+             }}
+             onClose={() => setShowDeviceManager(false)}
+           />
+         )}
+
         {/* 语音对话界面 */}
         {isVoiceChatActive && (
           <VoiceChat
@@ -838,7 +980,31 @@ function App() {
               setIsVoiceChatActive(false);
               // 确保语音服务回到唤醒词监听模式
               if (voiceServiceRef.current) {
-                voiceServiceRef.current.returnToWakeWordMode?.();
+                console.log('🔄 重新启动语音服务的唤醒词监听');
+                // 停止当前监听
+                voiceServiceRef.current.stop();
+                // 延迟重启以确保完全停止
+                setTimeout(async () => {
+                  if (voiceServiceRef.current && homeData) {
+                    try {
+                      await voiceServiceRef.current.start(
+                        homeData.devices || [],
+                        homeData.rooms || [],
+                        sendControlCommand,
+                        (debugInfo) => {
+                          setVoiceDebugInfo(debugInfo);
+                        },
+                        () => {
+                          console.log('🎤 唤醒词检测到，启动语音聊天');
+                          setIsVoiceChatActive(true);
+                        }
+                      );
+                      console.log('✅ 语音服务唤醒词监听已恢复');
+                    } catch (error) {
+                      console.error('❌ 恢复语音服务失败:', error);
+                    }
+                  }
+                }, 500);
               }
             }}
             voiceService={voiceServiceRef.current}

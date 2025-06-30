@@ -63,7 +63,7 @@
 /* 头部导航 - 圆形适配 */
 .voice-chat-header {
   background: transparent;
-  padding: 8px 0;
+  padding: 8px 12px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -73,30 +73,34 @@
   position: relative;
   z-index: 10;
   border-radius: 25px 25px 0 0;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .header-left {
   display: flex;
   align-items: center;
-  min-width: 44px;
+  min-width: 36px;
+  flex-shrink: 0;
 }
 
 .back-btn.modern {
   background: rgba(255, 255, 255, 0.2);
   border: 1px solid rgba(255, 255, 255, 0.3);
   color: #ffffff;
-  width: 32px;
-  height: 32px;
-  border-radius: 16px;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
   cursor: pointer;
   transition: all 0.2s ease;
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 500;
-  font-size: 14px;
+  font-size: 12px;
   backdrop-filter: blur(10px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  padding: 0;
 }
 
 .back-btn.modern:hover {
@@ -114,19 +118,25 @@
   display: flex;
   justify-content: center;
   align-items: center;
+  margin: 0 8px;
+  min-width: 0;
 }
 
 .title-content {
   text-align: center;
+  width: 100%;
 }
 
 .voice-chat-title h3 {
   margin: 0;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
   color: #ffffff;
   line-height: 1.2;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .status-indicator {
@@ -190,26 +200,28 @@
 .header-actions {
   display: flex;
   align-items: center;
-  min-width: 44px;
+  min-width: 36px;
   justify-content: flex-end;
+  flex-shrink: 0;
 }
 
 .config-btn.modern {
   background: rgba(255, 255, 255, 0.2);
   border: 1px solid rgba(255, 255, 255, 0.3);
   color: #ffffff;
-  width: 32px;
-  height: 32px;
-  border-radius: 16px;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
   cursor: pointer;
   transition: all 0.2s ease;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font-size: 12px;
   backdrop-filter: blur(10px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-  margin-left: 8px;
+  margin-left: 4px;
+  padding: 0;
 }
 
 .config-btn.modern:hover {
