@@ -3,12 +3,6 @@ import * as tf from '@tensorflow/tfjs';
 import '@tensorflow/tfjs-backend-webgl';
 import { GestureBindingManager, GestureBinding, GestureLearningSession } from '../services/GestureBindingManager';
 import { SmartCommandManager } from '../services/SmartCommandManager';
-import ErrorBoundary from './ErrorBoundary';
-import PerformanceMonitor from './PerformanceMonitor';
-import { useGestureRecognition } from '../hooks/useGestureRecognition';
-import { useMediaPipe } from '../hooks/useMediaPipe';
-import { useCameraMonitor } from '../hooks/useCameraMonitor';
-import { useModelPreloader } from '../hooks/useModelPreloader';
 import '../styles/GestureWatchInterface.css';
 
 // MediaPipe Hands 类型定义
@@ -96,9 +90,6 @@ const COMMAND_TEMPLATES = [
   '减小音量'
 ];
 
-// 手势识别置信度阈值
-const CONFIDENCE_THRESHOLD = 0.7;
-
 const GestureWatchInterface: React.FC<GestureWatchInterfaceProps> = ({
   onGestureDetected,
   isActive,
@@ -110,101 +101,11 @@ const GestureWatchInterface: React.FC<GestureWatchInterfaceProps> = ({
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const performanceMonitorRef = useRef<any>(null);
-  
-  // 使用自定义Hooks
-  const {
-    currentGesture,
-    confidence,
-    gestureHistory,
-    processGestureResult,
-    resetGestureState,
-    getGestureStats
-  } = useGestureRecognition(onGestureDetected);
-  
-  const {
-    initialize: initializeCamera,
-    start: startCamera,
-    stop: stopCamera,
-    restart: restartCamera,
-    isInitialized: isCameraInitialized,
-    isLoading: isCameraLoading,
-    error: cameraError,
-    stream: cameraStream,
-    isHealthy: isCameraHealthy,
-    attachVideoElement,
-    cleanup: cleanupCamera
-  } = useCameraMonitor();
-  
-  // 模型预下载Hook
-  const {
-    status: modelStatus,
-    isLoading: isModelLoading,
-    isLoaded: isModelLoaded,
-    progress: modelProgress,
-    error: modelError,
-    startPreload,
-    cancelPreload,
-    getProgressText
-  } = useModelPreloader();
-  
-  // 确保视频元素正确设置
-  useEffect(() => {
-    if (videoRef.current && isCameraInitialized) {
-      const video = videoRef.current;
-      console.log('视频元素状态:', {
-        videoWidth: video.videoWidth,
-        videoHeight: video.videoHeight,
-        readyState: video.readyState,
-        srcObject: !!video.srcObject
-      });
-    }
-  }, [isCameraInitialized]);
-
-  // 手势识别结果处理 - 需要在useMediaPipe之前定义
-  const onHandsResults = useCallback((results: HandResults) => {
-    if (!canvasRef.current || !videoRef.current) return;
-    
-    // 开始性能测量
-    performanceMonitorRef.current?.startRenderMeasurement?.();
-    
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext('2d')!;
-    
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    
-    if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
-      drawHandLandmarks(ctx, results.multiHandLandmarks);
-      
-      // 使用性能监控测量手势处理时间
-      performanceMonitorRef.current?.measureGestureProcessing?.(() => {
-        const gesture = recognizeGesture(results.multiHandLandmarks);
-        if (gesture) {
-          processGestureResult(gesture, results.multiHandLandmarks[0]);
-        }
-      });
-    }
-    
-    updateFPS();
-    
-    // 结束性能测量
-    performanceMonitorRef.current?.endRenderMeasurement?.();
-  }, [processGestureResult]);
-  
-  const {
-    isInitialized: isMediaPipeInitialized,
-    isLoading: isMediaPipeLoading,
-    error: mediaPipeError,
-    initialize: initializeMediaPipe,
-    processFrame: processMediaPipeFrame,
-    cleanup: cleanupMediaPipe,
-    updateConfig: updateMediaPipeConfig
-  } = useMediaPipe(onHandsResults, onError);
-  
-  // 组件状态
   const [isInitialized, setIsInitialized] = useState(false);
+  const [currentGesture, setCurrentGesture] = useState<string>('');
+  const [confidence, setConfidence] = useState<number>(0);
   const [fps, setFps] = useState<number>(0);
-  const [showPerformanceMonitor, setShowPerformanceMonitor] = useState(false);
+  const [gestureHistory, setGestureHistory] = useState<GestureResult[]>([]);
   
   // 配置界面状态
   const [showConfig, setShowConfig] = useState(false);
@@ -220,118 +121,118 @@ const GestureWatchInterface: React.FC<GestureWatchInterfaceProps> = ({
   // 配置面板引用
   const configContentRef = useRef<HTMLDivElement>(null);
   
-  // 动画帧和FPS计算
+  // MediaPipe Hands 实例
+  const handsRef = useRef<any>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const animationFrameRef = useRef<number>(0);
   const lastFrameTimeRef = useRef<number>(0);
   const frameCountRef = useRef<number>(0);
   const lastProcessTimeRef = useRef<number>(0);
   const FRAME_INTERVAL = 1000 / 15; // 限制到15fps以减少内存压力
   
-  // 手势识别状态（保留用于向后兼容）
+  // 手势识别状态
   const previousLandmarksRef = useRef<HandLandmark[][]>([]);
+  const gestureBufferRef = useRef<GestureResult[]>([]);
+  const GESTURE_BUFFER_SIZE = 7; // 增加缓冲区大小提高稳定性
+  const CONFIDENCE_THRESHOLD = 0.6; // 降低阈值提高敏感度
+  const GESTURE_COOLDOWN = 800; // 减少冷却时间提高响应性
+  const lastGestureTimeRef = useRef<number>(0);
+  const gestureStabilityRef = useRef<Map<string, number>>(new Map()); // 手势稳定性计数器
 
-  // 初始化整个系统
-  const initializeSystem = useCallback(async () => {
+  // 初始化MediaPipe Hands
+  const initializeMediaPipe = useCallback(async () => {
     try {
-      console.log('开始初始化整个系统...');
-      setIsInitialized(false);
-      
-      // 重置手势识别状态
-      resetGestureState();
-      
-      // 第一步：预下载模型（如果还没有下载）
-      if (!isModelLoaded && !isModelLoading) {
-        console.log('开始预下载AI模型...');
-        const modelSuccess = await startPreload();
-        if (!modelSuccess) {
-          throw new Error('AI模型下载失败，请检查网络连接');
+      // 清理之前的实例
+      if (handsRef.current) {
+        try {
+          handsRef.current.close();
+        } catch (e) {
+          console.warn('清理之前的MediaPipe实例时出错:', e);
         }
-        console.log('AI模型下载完成');
-      } else if (isModelLoaded) {
-        console.log('AI模型已经下载完成，跳过下载步骤');
+        handsRef.current = null;
       }
       
-      // 第二步：初始化摄像头监控服务
-      console.log('正在初始化摄像头监控服务...');
-      const cameraSuccess = await initializeCamera({
-        width: 640,
-        height: 480,
-        frameRate: 30,
-        facingMode: 'user'
+      const { Hands } = await import('@mediapipe/hands');
+      
+      const hands = new Hands({
+        locateFile: (file: string) => {
+          return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+        }
       });
       
-      console.log('摄像头监控服务初始化结果:', cameraSuccess);
-      if (!cameraSuccess) {
-        throw new Error('摄像头监控服务初始化失败，请检查摄像头权限');
-      }
-      
-      // 附加视频元素到摄像头监控服务
-      if (videoRef.current) {
-        attachVideoElement(videoRef.current);
-        console.log('视频元素已附加到摄像头监控服务');
-      }
-      
-      // 第三步：启动摄像头流
-      console.log('正在启动摄像头流...');
-      const streamSuccess = await startCamera();
-      
-      console.log('摄像头流启动结果:', streamSuccess);
-      if (!streamSuccess) {
-        throw new Error('摄像头流启动失败，请检查摄像头是否被其他应用占用');
-      }
-      
-      // 等待视频元素准备就绪
-      if (videoRef.current) {
-        await new Promise<void>((resolve, reject) => {
-          const video = videoRef.current!;
-          const timeout = setTimeout(() => {
-            reject(new Error('视频元素准备超时，请重试'));
-          }, 10000); // 增加超时时间到10秒
-          
-          const checkReady = () => {
-            if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
-              clearTimeout(timeout);
-              console.log('视频元素已准备就绪:', {
-                width: video.videoWidth,
-                height: video.videoHeight,
-                readyState: video.readyState
-              });
-              resolve();
-            } else {
-              setTimeout(checkReady, 100);
-            }
-          };
-          
-          checkReady();
-        });
-      }
-      
-      // 第四步：初始化MediaPipe（模型已预下载，应该很快）
-      console.log('正在初始化MediaPipe手势识别引擎...');
-      const mediaPipeSuccess = await initializeMediaPipe({
-        maxNumHands: 1,
-        modelComplexity: 0,
-        minDetectionConfidence: 0.6,
-        minTrackingConfidence: 0.4,
-        staticImageMode: false,
-        smoothLandmarks: true
+      // 使用更保守的配置以减少内存使用
+      hands.setOptions({
+        maxNumHands: 1,           // 减少到1只手以降低内存使用
+        modelComplexity: 0,      // 使用最简单的模型
+        minDetectionConfidence: 0.6,  // 稍微降低检测阈值
+        minTrackingConfidence: 0.4,   // 降低跟踪阈值
+        staticImageMode: false,   // 确保使用视频模式
+        smoothLandmarks: true     // 启用平滑处理
       });
       
-      console.log('MediaPipe初始化结果:', mediaPipeSuccess);
+      hands.onResults(onHandsResults);
+      handsRef.current = hands;
       
-      if (!mediaPipeSuccess) {
-        throw new Error('手势识别引擎初始化失败');
-      }
-      
-      setIsInitialized(true);
-      console.log('手势识别系统初始化成功');
+      console.log('MediaPipe Hands 初始化成功');
       return true;
     } catch (error) {
-      console.error('系统初始化失败:', error);
-      onError?.(error instanceof Error ? error.message : '系统初始化失败');
+      console.error('MediaPipe初始化失败:', error);
+      onError?.('MediaPipe初始化失败');
       return false;
     }
-  }, [initializeCamera, attachVideoElement, startCamera, initializeMediaPipe, resetGestureState, onError, isModelLoaded, isModelLoading, startPreload]);
+  }, [onError, onHandsResults]);
+
+  // 初始化摄像头
+  const initializeCamera = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          width: { ideal: 320 },
+          height: { ideal: 240 },
+          frameRate: { ideal: 30 },
+          facingMode: 'user'
+        }
+      });
+      
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        streamRef.current = stream;
+        
+        return new Promise<boolean>((resolve) => {
+          videoRef.current!.onloadedmetadata = () => {
+            videoRef.current!.play();
+            resolve(true);
+          };
+        });
+      }
+      return false;
+    } catch (error) {
+      console.error('摄像头初始化失败:', error);
+      onError?.('摄像头访问失败，请检查权限设置');
+      return false;
+    }
+  }, [onError]);
+
+  // 手势识别结果处理
+  const onHandsResults = useCallback((results: HandResults) => {
+    if (!canvasRef.current || !videoRef.current) return;
+    
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d')!;
+    
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+      drawHandLandmarks(ctx, results.multiHandLandmarks);
+      
+      const gesture = recognizeGesture(results.multiHandLandmarks);
+      if (gesture) {
+        processGestureResult(gesture, results.multiHandLandmarks);
+      }
+    }
+    
+    updateFPS();
+  }, []);
 
   // 绘制手部关键点
   const drawHandLandmarks = (ctx: CanvasRenderingContext2D, landmarks: HandLandmark[][]) => {
@@ -488,7 +389,93 @@ const GestureWatchInterface: React.FC<GestureWatchInterfaceProps> = ({
     return null;
   };
 
-
+  // 处理手势识别结果
+  const processGestureResult = (gesture: GestureResult, handLandmarks: HandLandmark[][]) => {
+    const now = Date.now();
+    
+    if (now - lastGestureTimeRef.current < GESTURE_COOLDOWN) {
+      return;
+    }
+    
+    gestureBufferRef.current.push(gesture);
+    
+    // 保持缓冲区大小
+    if (gestureBufferRef.current.length > GESTURE_BUFFER_SIZE) {
+      gestureBufferRef.current.shift();
+    }
+    
+    if (gestureBufferRef.current.length >= GESTURE_BUFFER_SIZE) {
+      const gestureCount = new Map<string, number>();
+      const gestureConfidences = new Map<string, number[]>();
+      
+      // 统计手势出现次数和置信度
+      gestureBufferRef.current.forEach(g => {
+        gestureCount.set(g.gesture, (gestureCount.get(g.gesture) || 0) + 1);
+        if (!gestureConfidences.has(g.gesture)) {
+          gestureConfidences.set(g.gesture, []);
+        }
+        gestureConfidences.get(g.gesture)!.push(g.confidence);
+      });
+      
+      // 找到最频繁的手势
+      const dominantGesture = Array.from(gestureCount.entries())
+        .sort((a, b) => b[1] - a[1])[0];
+      
+      if (dominantGesture && dominantGesture[1] >= Math.ceil(GESTURE_BUFFER_SIZE * 0.6)) {
+        const gestureConfidenceArray = gestureConfidences.get(dominantGesture[0]) || [];
+        const avgConfidence = gestureConfidenceArray.reduce((sum, conf) => sum + conf, 0) / gestureConfidenceArray.length;
+        
+        // 计算手势稳定性
+        const stabilityCount = gestureStabilityRef.current.get(dominantGesture[0]) || 0;
+        gestureStabilityRef.current.set(dominantGesture[0], stabilityCount + 1);
+        
+        // 清除其他手势的稳定性计数
+        for (const [gestureType, count] of gestureStabilityRef.current.entries()) {
+          if (gestureType !== dominantGesture[0]) {
+            gestureStabilityRef.current.set(gestureType, Math.max(0, count - 1));
+          }
+        }
+        
+        // 只有当手势稳定且置信度足够时才触发
+        if (avgConfidence >= CONFIDENCE_THRESHOLD && 
+            gestureStabilityRef.current.get(dominantGesture[0])! >= 2) {
+          
+          setCurrentGesture(dominantGesture[0]);
+          setConfidence(avgConfidence);
+          
+          if (gestureBindingManager && !learningSession) {
+            gestureBindingManager.handleDetectedGesture(
+              dominantGesture[0] as GestureType,
+              avgConfidence,
+              handLandmarks ? { landmarks: handLandmarks, timestamp: now } : undefined,
+              onControlDevice
+            );
+          }
+          
+          if (learningSession && gestureBindingManager) {
+            gestureBindingManager.addGestureSample({
+              landmarks: handLandmarks,
+              gesture: dominantGesture[0],
+              confidence: avgConfidence,
+              timestamp: now
+            });
+          }
+          
+          onGestureDetected(dominantGesture[0], avgConfidence);
+          lastGestureTimeRef.current = now;
+          
+          setGestureHistory(prev => [
+            ...prev.slice(-9),
+            { gesture: dominantGesture[0], confidence: avgConfidence, timestamp: now }
+          ]);
+          
+          // 重置缓冲区和稳定性计数
+          gestureBufferRef.current = [];
+          gestureStabilityRef.current.clear();
+        }
+      }
+    }
+  };
 
   // 更新FPS
   const updateFPS = () => {
@@ -504,7 +491,7 @@ const GestureWatchInterface: React.FC<GestureWatchInterfaceProps> = ({
 
   // 处理视频帧
   const processFrame = useCallback(async () => {
-    if (!isActive || !isMediaPipeInitialized || !isCameraInitialized || !videoRef.current) {
+    if (!isActive || !handsRef.current || !videoRef.current) {
       animationFrameRef.current = requestAnimationFrame(processFrame);
       return;
     }
@@ -517,33 +504,42 @@ const GestureWatchInterface: React.FC<GestureWatchInterfaceProps> = ({
       return;
     }
     
+    // 检查视频元素状态
+    if (videoRef.current.readyState !== HTMLMediaElement.HAVE_ENOUGH_DATA) {
+      animationFrameRef.current = requestAnimationFrame(processFrame);
+      return;
+    }
+    
+    // 检查视频尺寸
+    if (videoRef.current.videoWidth === 0 || videoRef.current.videoHeight === 0) {
+      animationFrameRef.current = requestAnimationFrame(processFrame);
+      return;
+    }
+    
     lastProcessTimeRef.current = now;
     
     try {
-      await processMediaPipeFrame(videoRef.current);
+      // 确保MediaPipe实例有效
+      if (handsRef.current && typeof handsRef.current.send === 'function') {
+        await handsRef.current.send({ image: videoRef.current });
+      }
     } catch (error) {
       console.error('处理视频帧失败:', error);
-      
-      // 记录错误到性能监控
-      performanceMonitorRef.current?.recordError?.();
-      
-      // 如果是内存错误或其他严重错误，尝试重新初始化
-      if (error instanceof Error && 
-          (error.message.includes('memory access out of bounds') || 
-           error.message.includes('MediaPipe实例无效'))) {
-        console.warn('检测到严重错误，尝试重新初始化系统...');
+      // 如果是内存错误，尝试重新初始化MediaPipe
+      if (error instanceof Error && error.message.includes('memory access out of bounds')) {
+        console.warn('检测到内存访问错误，尝试重新初始化MediaPipe...');
         try {
-          await initializeSystem();
+          await initializeMediaPipe();
         } catch (reinitError) {
-          console.error('重新初始化系统失败:', reinitError);
-          onError?.('手势识别系统出现错误，请刷新页面重试');
+          console.error('重新初始化MediaPipe失败:', reinitError);
+          onError?.('手势识别模块出现错误，请刷新页面重试');
           return;
         }
       }
     }
     
     animationFrameRef.current = requestAnimationFrame(processFrame);
-  }, [isActive, isMediaPipeInitialized, isCameraInitialized, processMediaPipeFrame, initializeSystem, onError, FRAME_INTERVAL]);
+  }, [isActive, initializeMediaPipe, onError, FRAME_INTERVAL]);
 
   // 绑定预定义手势
   const handleBindPredefinedGesture = () => {
@@ -634,85 +630,67 @@ const GestureWatchInterface: React.FC<GestureWatchInterfaceProps> = ({
     }
   }, [gestureBindingManager, isActive, learningSession]);
 
-  // 组件挂载时自动预下载模型
-  useEffect(() => {
-    console.log('GestureWatchInterface 组件挂载');
-    
-    // 自动开始模型预下载（如果还没有下载）
-    if (!isModelLoaded && !isModelLoading) {
-      console.log('自动开始预下载AI模型...');
-      startPreload().catch(error => {
-        console.warn('自动预下载模型失败:', error);
-      });
-    }
-    
-    return () => {
-      console.log('GestureWatchInterface 组件卸载，清理资源');
-      cleanupMediaPipe();
-      cleanupCamera();
-      cancelPreload(); // 取消模型下载
-    };
-  }, [cleanupMediaPipe, cleanupCamera, isModelLoaded, isModelLoading, startPreload, cancelPreload]);
-
   // 初始化
   useEffect(() => {
     const initialize = async () => {
       if (!isActive) return;
       
       try {
-        console.log('开始初始化手势识别系统...');
-        
-        // 确保TensorFlow.js准备就绪
         await tf.ready();
-        console.log('TensorFlow.js 已准备就绪');
         
-        // 初始化系统
-        const success = await initializeSystem();
-        console.log('系统初始化结果:', success);
+        const [mediaPipeSuccess, cameraSuccess] = await Promise.all([
+          initializeMediaPipe(),
+          initializeCamera()
+        ]);
         
-        if (success) {
-          console.log('开始处理视频帧...');
+        if (mediaPipeSuccess && cameraSuccess) {
+          setIsInitialized(true);
           processFrame();
-        } else {
-          console.error('系统初始化失败');
-          onError?.('手势识别系统初始化失败，请检查摄像头权限');
         }
       } catch (error) {
         console.error('初始化失败:', error);
-        onError?.(`手势识别初始化失败: ${error instanceof Error ? error.message : '未知错误'}`);
+        onError?.('手势识别初始化失败');
       }
     };
     
-    if (isActive) {
-      initialize();
-      updateBindings();
-    }
+    initialize();
+    updateBindings();
     
     return () => {
-      console.log('清理手势识别资源...');
-      
       // 清理动画帧
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current);
         animationFrameRef.current = 0;
       }
       
-      // 清理摄像头监控
-      stopCamera();
-      cleanupCamera();
+      // 清理摄像头流
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
+      }
       
-      // 清理MediaPipe资源
-      cleanupMediaPipe();
+      // 清理MediaPipe实例
+      if (handsRef.current) {
+        try {
+          handsRef.current.close();
+        } catch (e) {
+          console.warn('清理MediaPipe实例时出错:', e);
+        }
+        handsRef.current = null;
+      }
       
       // 清理状态
       setIsInitialized(false);
+      setCurrentGesture('');
+      setConfidence(0);
+      setFps(0);
       
       // 清理缓冲区
+      gestureBufferRef.current = [];
       previousLandmarksRef.current = [];
-      
-      console.log('手势识别资源清理完成');
+      gestureStabilityRef.current.clear();
     };
-  }, [isActive, initializeSystem, processFrame, cleanupCamera, cleanupMediaPipe]);
+  }, [isActive, initializeMediaPipe, initializeCamera, processFrame]);
 
   // 设置画布尺寸
   useEffect(() => {
@@ -752,208 +730,19 @@ const GestureWatchInterface: React.FC<GestureWatchInterfaceProps> = ({
   }
 
   return (
-    <ErrorBoundary>
-      <div className="gesture-watch-interface">
-        <PerformanceMonitor ref={performanceMonitorRef} />
-        
-        {/* 返回按钮 */}
-        <button className="back-btn" onClick={onClose}>
-          ← 返回
-        </button>
-        
-        {/* 关闭按钮 */}
-        <button className="close-btn" onClick={onClose}>
-          ×
-        </button>
-        
-        {/* 模型下载进度覆盖层 */}
-        {isModelLoading && (
-          <div className="camera-permission-overlay">
-            <div className="permission-content">
-              <h3>🤖 正在下载AI模型</h3>
-              <p>首次使用需要下载手势识别模型，请稍候...</p>
-              <div className="progress-container">
-                <div className="progress-bar">
-                  <div 
-                    className="progress-fill" 
-                    style={{ width: `${modelProgress.percentage}%` }}
-                  ></div>
-                </div>
-                <div className="progress-text">
-                  {getProgressText()}
-                </div>
-                <div className="progress-details">
-                  <span>已下载: {(modelProgress.loaded / 1024 / 1024).toFixed(1)} MB</span>
-                  {modelProgress.total > 0 && (
-                    <span> / {(modelProgress.total / 1024 / 1024).toFixed(1)} MB</span>
-                  )}
-                </div>
-              </div>
-              <div className="permission-actions">
-                <button 
-                  onClick={cancelPreload}
-                  className="cancel-btn"
-                >
-                  取消下载
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-        
-        {/* 摄像头权限和错误提示 */}
-        {(!isInitialized || cameraError || mediaPipeError) && !isModelLoading && (
-          <div className="camera-permission-overlay">
-            <div className="permission-content">
-              <h3>📷 手势识别初始化</h3>
-              
-              {cameraError && (
-                <div className="error-section">
-                  <div className="error-icon">⚠️</div>
-                  <div className="error-details">
-                    <h4>摄像头访问问题</h4>
-                    <p className="error-message">{cameraError}</p>
-                    
-                    <div className="solution-steps">
-                      <h5>解决步骤：</h5>
-                      <ol>
-                        <li>点击浏览器地址栏左侧的 🔒 或 📷 图标</li>
-                        <li>选择"允许"摄像头访问权限</li>
-                        <li>如果没有看到权限选项，请刷新页面</li>
-                        <li>确保摄像头设备已连接并正常工作</li>
-                        <li>关闭其他可能占用摄像头的应用程序</li>
-                      </ol>
-                    </div>
-                    
-                    <div className="browser-help">
-                      <h5>浏览器设置：</h5>
-                      <p><strong>Chrome:</strong> 设置 → 隐私设置和安全性 → 网站设置 → 摄像头</p>
-                      <p><strong>Firefox:</strong> 设置 → 隐私与安全 → 权限 → 摄像头</p>
-                      <p><strong>Edge:</strong> 设置 → 网站权限 → 摄像头</p>
-                    </div>
-                  </div>
-                </div>
-              )}
-              
-              {mediaPipeError && (
-                <div className="error-section">
-                  <div className="error-icon">🤖</div>
-                  <div className="error-details">
-                    <h4>手势识别引擎问题</h4>
-                    <p className="error-message">{mediaPipeError}</p>
-                    
-                    <div className="solution-steps">
-                      <h5>解决步骤：</h5>
-                      <ol>
-                        <li>检查网络连接是否正常</li>
-                        <li>确保浏览器支持WebGL</li>
-                        <li>尝试刷新页面重新加载</li>
-                        <li>如果问题持续，请尝试重启浏览器</li>
-                      </ol>
-                    </div>
-                  </div>
-                </div>
-              )}
-              
-              {!cameraError && !mediaPipeError && (
-                <div className="loading-section">
-                  <div className="loading-spinner">⏳</div>
-                  <div className="loading-details">
-                    <h4>正在初始化手势识别系统</h4>
-                    <p>首次加载需要下载AI模型，请稍候...</p>
-                    <div className="loading-tips">
-                      <p>💡 <strong>提示：</strong></p>
-                      <ul>
-                        <li>请确保网络连接稳定</li>
-                        <li>首次使用可能需要1-2分钟</li>
-                        <li>加载完成后会自动开始手势识别</li>
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-              )}
-              
-              <div className="action-buttons">
-                <button 
-                  className="permission-btn primary"
-                  onClick={async () => {
-                    try {
-                      console.log('用户点击初始化系统按钮');
-                      // 直接初始化系统，这会自动处理权限请求
-                      const success = await initializeSystem();
-                      if (success) {
-                        console.log('系统初始化成功');
-                      } else {
-                        console.error('系统初始化失败');
-                      }
-                    } catch (error) {
-                      console.error('系统初始化出错:', error);
-                    }
-                  }}
-                >
-                  📷 初始化摄像头
-                </button>
-                
-                <button 
-                  className="permission-btn secondary"
-                  onClick={async () => {
-                    try {
-                      console.log('用户点击重新初始化按钮');
-                      // 重新初始化系统
-                      const success = await initializeSystem();
-                      if (success) {
-                        console.log('重新初始化成功');
-                      } else {
-                        console.error('重新初始化失败');
-                      }
-                    } catch (error) {
-                      console.error('重新初始化出错:', error);
-                    }
-                  }}
-                >
-                  🔄 重新初始化
-                </button>
-                
-                <button 
-                  className="permission-btn tertiary"
-                  onClick={() => {
-                    // 打开浏览器摄像头设置页面
-                    const userAgent = navigator.userAgent;
-                    let settingsUrl = '';
-                    
-                    if (userAgent.includes('Chrome')) {
-                      settingsUrl = 'chrome://settings/content/camera';
-                    } else if (userAgent.includes('Firefox')) {
-                      settingsUrl = 'about:preferences#privacy';
-                    } else if (userAgent.includes('Edge')) {
-                      settingsUrl = 'edge://settings/content/camera';
-                    }
-                    
-                    if (settingsUrl) {
-                      window.open(settingsUrl, '_blank');
-                    } else {
-                      alert('请手动打开浏览器设置，在隐私或权限部分找到摄像头设置');
-                    }
-                  }}
-                >
-                  ⚙️ 打开浏览器设置
-                </button>
-              </div>
-              
-              <div className="help-footer">
-                <p>如果问题仍然存在，请尝试：</p>
-                <ul>
-                  <li>使用最新版本的Chrome、Firefox或Edge浏览器</li>
-                  <li>确保网站使用HTTPS协议（安全连接）</li>
-                  <li>重启浏览器或计算机</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        )}
-        
-        {/* 主界面 */}
-        <div className="watch-content">
+    <div className="gesture-watch-interface">
+      {/* 返回按钮 */}
+      <button className="back-btn" onClick={onClose}>
+        ← 返回
+      </button>
+      
+      {/* 关闭按钮 */}
+      <button className="close-btn" onClick={onClose}>
+        ×
+      </button>
+      
+      {/* 主界面 */}
+      <div className="watch-content">
         {/* 摄像头区域 */}
         <div className="camera-section">
           <div className="camera-container">
@@ -1008,13 +797,6 @@ const GestureWatchInterface: React.FC<GestureWatchInterfaceProps> = ({
             <div className="performance-info">
               <span className="fps">FPS: {fps}</span>
               <span className="bindings-count">绑定: {bindings.filter(b => b.isActive).length}</span>
-              <span className={`model-status ${
-                isModelLoaded ? 'loaded' : 
-                isModelLoading ? 'loading' : 'unloaded'
-              }`}>
-                AI模型: {isModelLoaded ? '已就绪' : 
-                       isModelLoading ? `下载中 ${modelProgress.percentage.toFixed(0)}%` : '未下载'}
-              </span>
             </div>
           </div>
         </div>
@@ -1161,11 +943,10 @@ const GestureWatchInterface: React.FC<GestureWatchInterfaceProps> = ({
               </div>
             </div>
           </div>
-        )}</div>
+        )}
       </div>
-    </ErrorBoundary>
+    </div>
   );
 };
 
-// 添加组件清理逻辑
 export default GestureWatchInterface;
