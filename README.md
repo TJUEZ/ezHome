@@ -135,14 +135,63 @@ project/
 
 ### 6.2. 非本队来源说明
 
+#### 6.2.1. 开源框架与库
+
 本项目基于以下开源技术构建，感谢这些优秀的开源项目：
 
 - **React**: <mcurl name="React官网" url="https://reactjs.org/"></mcurl> (MIT License)
 - **MediaPipe**: <mcurl name="MediaPipe官网" url="https://google.github.io/mediapipe/"></mcurl> (Apache 2.0 License)
 - **Flask**: <mcurl name="Flask官网" url="https://flask.palletsprojects.com/"></mcurl> (BSD-3-Clause License)
 - **paho-mqtt**: <mcurl name="Paho MQTT官网" url="https://www.eclipse.org/paho/index.php?page=clients/python/index.php"></mcurl> (Eclipse Public License 2.0)
+- **TypeScript**: <mcurl name="TypeScript官网" url="https://www.typescriptlang.org/"></mcurl> (Apache 2.0 License)
+- **Vite**: <mcurl name="Vite官网" url="https://vitejs.dev/"></mcurl> (MIT License)
 
-所有图标和UI设计灵感来源于通用智能手表界面，为本项目原创设计。
+#### 6.2.2. 代码参考与借鉴
+
+在开发过程中，我们参考了以下项目和代码片段：
+
+**手势识别模块**：
+- **MediaPipe官方示例**: 参考了Google MediaPipe官方文档中的手势检测示例代码，特别是手部关键点检测和坐标计算部分
+  - 来源：<mcurl name="MediaPipe Hands" url="https://google.github.io/mediapipe/solutions/hands.html"></mcurl>
+  - 借鉴内容：手势检测初始化、视频流处理、关键点坐标获取
+  - 修改说明：在原有基础上增加了自定义手势分类算法和滑动平均滤波
+
+**React组件架构**：
+- **React官方文档示例**: 参考了React Hooks的使用模式和组件状态管理
+  - 来源：<mcurl name="React Hooks" url="https://reactjs.org/docs/hooks-intro.html"></mcurl>
+  - 借鉴内容：useEffect、useState、useCallback的使用模式
+  - 修改说明：结合项目需求进行了定制化改造
+
+**MQTT通信模块**：
+- **paho-mqtt官方示例**: 参考了Python MQTT客户端的连接和消息处理模式
+  - 来源：<mcurl name="Paho MQTT Examples" url="https://github.com/eclipse/paho.mqtt.python/tree/master/examples"></mcurl>
+  - 借鉴内容：MQTT连接建立、主题订阅发布、消息回调处理
+  - 修改说明：增加了设备状态同步和错误重连机制
+
+**CSS样式设计**：
+- **智能手表UI设计**: 参考了Apple Watch和Samsung Galaxy Watch的界面设计理念
+  - 来源：公开的设计规范和界面截图
+  - 借鉴内容：圆形按钮设计、卡片式布局、深色主题配色
+  - 修改说明：结合Web端特点进行了适配和优化
+
+#### 6.2.3. 学习资源
+
+开发过程中参考的学习资料：
+
+- **《React技术揭秘》**: 深入理解React渲染机制和性能优化
+- **MDN Web文档**: JavaScript API使用和浏览器兼容性参考
+- **Stack Overflow**: 具体技术问题的解决方案参考
+- **GitHub开源项目**: 智能家居控制和手势识别相关项目的架构参考
+
+#### 6.2.4. 原创声明
+
+除上述明确标注的参考来源外，本项目的以下部分为团队原创：
+
+- **整体系统架构设计**：多模态交互的智能家居控制系统架构
+- **手势分类算法**：基于MediaPipe关键点的自定义手势识别算法
+- **设备模拟器**：STM32设备行为模拟和MQTT通信协议
+- **UI交互设计**：智能手表风格的Web界面设计
+- **业务逻辑实现**：手势-指令绑定、设备状态管理等核心功
 
 ## 7. 开发与部署指南
 
