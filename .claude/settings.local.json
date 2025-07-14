@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:iot.mi.com)",
+      "Bash(cd \"C:\\Users\\12898\\Desktop\\vela-test\")",
+      "Bash(npm run lint)",
+      "Bash(npm run build)"
+    ],
+    "deny": []
+  }
+}

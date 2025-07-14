@@ -1,0 +1,484 @@
+<template>
+  <div class="detail-page">
+    <!-- 标题区域 -->
+    <div class="header">
+      <text class="title">系统详情</text>
+      <text class="subtitle">智能家居控制系统状态监控</text>
+    </div>
+
+    <!-- 系统状态 -->
+    <div class="status-section">
+      <text class="section-title">系统状态</text>
+      <div class="status-card">
+        <text class="status-label">连接状态:</text>
+        <text class="status-value connected">{{ systemStatus.connection }}</text>
+      </div>
+      <div class="status-card">
+        <text class="status-label">控制模式:</text>
+        <text class="status-value">{{ systemStatus.currentMode }}</text>
+      </div>
+      <div class="status-card">
+        <text class="status-label">语音识别:</text>
+        <text class="status-value {{ voiceStatus.isListening ? 'active' : 'inactive' }}">
+          {{ voiceStatus.isListening ? '正在监听' : '未启用' }}
+        </text>
+      </div>
+      <div class="status-card">
+        <text class="status-label">手势识别:</text>
+        <text class="status-value {{ gestureStatus.isEnabled ? 'active' : 'inactive' }}">
+          {{ gestureStatus.isEnabled ? '已启用' : '未启用' }}
+        </text>
+      </div>
+    </div>
+
+    <!-- 设备详细信息 -->
+    <div class="devices-section">
+      <text class="section-title">设备详情</text>
+      
+      <!-- 灯光设备 -->
+      <div class="device-card">
+        <div class="device-header">
+          <text class="device-title">{{ devices.light.name }}</text>
+          <text class="device-id">ID: {{ devices.light.id }}</text>
+        </div>
+        <div class="device-info">
+          <div class="info-row">
+            <text class="info-label">状态:</text>
+            <text class="info-value {{ devices.light.status === 'on' ? 'on' : 'off' }}">
+              {{ devices.light.status === 'on' ? '开启' : '关闭' }}
+            </text>
+          </div>
+          <div class="info-row">
+            <text class="info-label">亮度:</text>
+            <text class="info-value">{{ devices.light.brightness }}%</text>
+          </div>
+        </div>
+      </div>
+
+      <!-- 空调设备 -->
+      <div class="device-card">
+        <div class="device-header">
+          <text class="device-title">{{ devices.airConditioner.name }}</text>
+          <text class="device-id">ID: {{ devices.airConditioner.id }}</text>
+        </div>
+        <div class="device-info">
+          <div class="info-row">
+            <text class="info-label">状态:</text>
+            <text class="info-value {{ devices.airConditioner.status === 'on' ? 'on' : 'off' }}">
+              {{ devices.airConditioner.status === 'on' ? '开启' : '关闭' }}
+            </text>
+          </div>
+          <div class="info-row">
+            <text class="info-label">温度:</text>
+            <text class="info-value">{{ devices.airConditioner.temperature }}°C</text>
+          </div>
+          <div class="info-row">
+            <text class="info-label">模式:</text>
+            <text class="info-value">{{ getModeText(devices.airConditioner.mode) }}</text>
+          </div>
+        </div>
+      </div>
+
+      <!-- 窗帘设备 -->
+      <div class="device-card">
+        <div class="device-header">
+          <text class="device-title">{{ devices.curtain.name }}</text>
+          <text class="device-id">ID: {{ devices.curtain.id }}</text>
+        </div>
+        <div class="device-info">
+          <div class="info-row">
+            <text class="info-label">状态:</text>
+            <text class="info-value {{ devices.curtain.status === 'open' ? 'on' : 'off' }}">
+              {{ devices.curtain.status === 'open' ? '打开' : '关闭' }}
+            </text>
+          </div>
+          <div class="info-row">
+            <text class="info-label">位置:</text>
+            <text class="info-value">{{ devices.curtain.position }}%</text>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 控制命令历史 -->
+    <div class="history-section">
+      <text class="section-title">操作历史</text>
+      <div class="history-list">
+        <div class="history-item" for="{{ item in commandHistory }}">
+          <div class="history-time">
+            <text class="time-text">{{ item.time }}</text>
+          </div>
+          <div class="history-content">
+            <text class="command-text">{{ item.command }}</text>
+            <text class="result-text {{ item.success ? 'success' : 'error' }}">
+              {{ item.success ? '成功' : '失败' }}
+            </text>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 统计信息 -->
+    <div class="stats-section">
+      <text class="section-title">使用统计</text>
+      <div class="stats-grid">
+        <div class="stat-item">
+          <text class="stat-value">{{ stats.totalCommands }}</text>
+          <text class="stat-label">总命令数</text>
+        </div>
+        <div class="stat-item">
+          <text class="stat-value">{{ stats.voiceCommands }}</text>
+          <text class="stat-label">语音命令</text>
+        </div>
+        <div class="stat-item">
+          <text class="stat-value">{{ stats.gestureCommands }}</text>
+          <text class="stat-label">手势命令</text>
+        </div>
+        <div class="stat-item">
+          <text class="stat-value">{{ stats.successRate }}%</text>
+          <text class="stat-label">成功率</text>
+        </div>
+      </div>
+    </div>
+
+    <!-- 返回按钮 -->
+    <div class="footer">
+      <input class="back-btn" type="button" value="返回主页" onclick="goBack" />
+    </div>
+  </div>
+</template>
+
+<script>
+import router from "@system.router"
+import DeviceController from "../../common/device-controller.js"
+import VoiceController from "../../common/voice-controller.js" 
+import GestureController from "../../common/gesture-controller.js"
+
+export default {
+  private: {
+    deviceController: null,
+    voiceController: null,
+    gestureController: null,
+    systemStatus: {
+      connection: '已连接',
+      currentMode: '直接控制'
+    },
+    devices: {
+      light: { name: '', id: '', status: 'off', brightness: 50 },
+      airConditioner: { name: '', id: '', status: 'off', temperature: 26, mode: 'cool' },
+      curtain: { name: '', id: '', status: 'closed', position: 0 }
+    },
+    voiceStatus: {
+      isListening: false
+    },
+    gestureStatus: {
+      isEnabled: false
+    },
+    commandHistory: [
+      { time: '14:32', command: '语音: 开灯', success: true },
+      { time: '14:28', command: '手势: 单击 → 开空调', success: true },
+      { time: '14:25', command: '直接: 关闭窗帘', success: true },
+      { time: '14:20', command: '语音: 调高温度', success: false },
+      { time: '14:15', command: '手势: 响指 → 开灯', success: true }
+    ],
+    stats: {
+      totalCommands: 125,
+      voiceCommands: 48,
+      gestureCommands: 32,
+      successRate: 94
+    }
+  },
+
+  onInit() {
+    // 初始化控制器
+    this.deviceController = new DeviceController()
+    this.voiceController = new VoiceController()
+    this.gestureController = new GestureController()
+    
+    // 更新设备状态
+    this.updateDeviceStatus()
+    this.updateSystemStatus()
+    
+    console.log('详情页面初始化完成')
+  },
+
+  // 更新设备状态
+  updateDeviceStatus() {
+    const status = this.deviceController.getAllDevicesStatus()
+    this.devices = status.devices
+  },
+
+  // 更新系统状态
+  updateSystemStatus() {
+    this.voiceStatus = this.voiceController.getStatus()
+    this.gestureStatus = this.gestureController.getStatus()
+  },
+
+  // 获取空调模式文本
+  getModeText(mode) {
+    const modeMap = {
+      'cool': '制冷',
+      'heat': '制热',
+      'auto': '自动',
+      'fan': '送风'
+    }
+    return modeMap[mode] || mode
+  },
+
+  // 返回主页
+  goBack() {
+    router.back()
+  }
+}
+</script>
+
+<style>
+.detail-page {
+  flex-direction: column;
+  padding: 20px;
+  background-color: #f5f5f5;
+}
+
+/* 标题区域 */
+.header {
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.title {
+  font-size: 28px;
+  font-weight: bold;
+  color: #333;
+  margin-bottom: 5px;
+}
+
+.subtitle {
+  font-size: 16px;
+  color: #666;
+}
+
+/* 章节标题 */
+.section-title {
+  font-size: 22px;
+  font-weight: bold;
+  color: #333;
+  margin-bottom: 15px;
+}
+
+/* 系统状态区域 */
+.status-section {
+  flex-direction: column;
+  margin-bottom: 25px;
+}
+
+.status-card {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  background-color: #ffffff;
+  padding: 15px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+}
+
+.status-label {
+  font-size: 16px;
+  color: #666;
+}
+
+.status-value {
+  font-size: 16px;
+  font-weight: bold;
+  color: #333;
+}
+
+.status-value.connected {
+  color: #34c759;
+}
+
+.status-value.active {
+  color: #007aff;
+}
+
+.status-value.inactive {
+  color: #ff3b30;
+}
+
+/* 设备详情区域 */
+.devices-section {
+  flex-direction: column;
+  margin-bottom: 25px;
+}
+
+.device-card {
+  flex-direction: column;
+  background-color: #ffffff;
+  padding: 15px;
+  margin-bottom: 15px;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.device-header {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.device-title {
+  font-size: 18px;
+  font-weight: bold;
+  color: #333;
+}
+
+.device-id {
+  font-size: 14px;
+  color: #999;
+}
+
+.device-info {
+  flex-direction: column;
+}
+
+.info-row {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 0;
+}
+
+.info-label {
+  font-size: 16px;
+  color: #666;
+}
+
+.info-value {
+  font-size: 16px;
+  font-weight: bold;
+  color: #333;
+}
+
+.info-value.on {
+  color: #34c759;
+}
+
+.info-value.off {
+  color: #ff3b30;
+}
+
+/* 历史记录区域 */
+.history-section {
+  flex-direction: column;
+  margin-bottom: 25px;
+}
+
+.history-list {
+  flex-direction: column;
+  background-color: #ffffff;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.history-item {
+  flex-direction: row;
+  padding: 12px 15px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.history-time {
+  width: 60px;
+  margin-right: 15px;
+}
+
+.time-text {
+  font-size: 14px;
+  color: #999;
+}
+
+.history-content {
+  flex: 1;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.command-text {
+  font-size: 16px;
+  color: #333;
+}
+
+.result-text {
+  font-size: 14px;
+  font-weight: bold;
+  padding: 4px 10px;
+  border-radius: 12px;
+}
+
+.result-text.success {
+  color: #34c759;
+  background-color: #e8f5e8;
+}
+
+.result-text.error {
+  color: #ff3b30;
+  background-color: #ffeaea;
+}
+
+/* 统计信息区域 */
+.stats-section {
+  flex-direction: column;
+  margin-bottom: 25px;
+}
+
+.stats-grid {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.stat-item {
+  width: 48%;
+  flex-direction: column;
+  align-items: center;
+  background-color: #ffffff;
+  padding: 20px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.stat-value {
+  font-size: 28px;
+  font-weight: bold;
+  color: #007aff;
+  margin-bottom: 5px;
+}
+
+.stat-label {
+  font-size: 14px;
+  color: #666;
+}
+
+/* 底部 */
+.footer {
+  flex-direction: column;
+  align-items: center;
+  margin-top: 20px;
+}
+
+.back-btn {
+  width: 240px;
+  height: 50px;
+  border-radius: 12px;
+  background-color: #666;
+  font-size: 20px;
+  color: #ffffff;
+  border: none;
+}
+</style>
