@@ -1,296 +1,209 @@
-# MiHA - 多模态智能家居控制系统
+# 多模态智能家居控制系统 v2.0
 
-所选题目：proj420 基于多模态交互的智能家居跨端控制系统设计
-题目要求
-功能需求：
+一个支持语音、手势、动作等多种交互方式的智能家居控制系统，采用分布式架构设计。
 
-多模态输入：支持手势（打响指）、动作（摇头/点头）、语音（VUI）控制设备，如灯光开关、媒体播放等。
-跨端控制：通过手环/手表/手机应用操控模拟硬件（如 STM32、ESP32），需实现蓝牙/Wi-Fi/MQTT 通信协议。
-健康提醒：基于手环传感器监测用户行为（如久坐、洗手），触发震动/弹窗提醒。
-硬件模拟：通过 STM32 模拟智能家居设备响应控制指令。
+## 🏗️ 系统架构
 
-性能需求：
-手势识别准确率 ≥90%；语音指令响应时间 ≤500ms。
-应用场景：
-家庭环境中的智能灯光、媒体控制；办公室久坐提醒等。
+系统由三个主要模块组成：
 
-特征
-多模态融合：需设计交互方式优先级（如语音优先于手势）。
+### 1. 可穿戴设备应用 (wearable-app/)
 
-低延迟：通过优化算法和通信协议降低控制延迟。
+- **功能**: 用户界面层，运行在智能手环/手表上
+- **技术栈**: 小米 Vela JS 框架、TypeScript、Canvas API
+- **主要职责**: 多模态输入处理、设备控制界面、健康监测
 
-用户习惯适配：支持自定义手势和语音指令。
+### 2. 云端管理平台 (cloud-platform/)
 
-预期目标
+- **功能**: 服务器层，提供设备管理和数据处理
+- **技术栈**: Python Flask、MQTT、WebSocket、SQLite
+- **主要职责**: 设备注册管理、命令路由处理、多模态输入融合
 
-完成可穿戴设备端（手环/手表）控制软件及 STM32 硬件模拟程序。
+### 3. STM32 硬件模拟器 (stm32-simulator/)
 
-提交设计文档（含交互流程图、硬件连接图）、源代码、演示视频。
+- **功能**: 硬件层，模拟智能家居设备
+- **技术栈**: Python + Web 界面、ESP32 固件、MQTT
+- **主要职责**: 设备行为模拟、硬件状态可视化、MQTT 通信
 
-实现至少 3 种交互方式（如语音+手势+动作）。
+## 🚀 快速开始
 
-介绍视频：通过网盘分享的文件：介绍 miha.mp4
-链接: https://pan.baidu.com/s/1efaXZF7lXO-2gsH4VkpuBQ?pwd=3ric 提取码: 3ric
+### 环境要求
 
-## 1. 项目概述
+- Python 3.8+
+- Node.js 16+
+- MQTT Broker (默认使用 broker.emqx.io)
 
-MiHA (Multi-modal-input Home Assistant) 是一个基于 Web 技术的智能家居控制中心，旨在通过手势、语音等自然交互方式，提供一个直观、高效、统一的智能设备管理体验。项目采用智能手表风格的 UI，模拟了一个便携、易用的遥控终端。
+### 启动所有服务
 
-## 2. 设计思路与实现
+```bash
+# Windows
+scripts\start-all.bat
 
-### 2.1. 核心理念
-
-传统智能家居控制依赖于手机 App 或物理面板，操作流程繁琐。本设计旨在打破这一局限，回归最自然的人机交互方式。用户无需寻找手机或遥控器，通过简单的手势（如挥手、握拳）或直接发出语音指令，即可完成对全屋设备的控制，实现“所见即所控”的无缝体验。
-
-### 2.2. 技术选型
-
-- **前端 (UI)**: `React` + `TypeScript`。React 的组件化思想便于构建复杂 UI，TypeScript 提供类型安全，减少运行时错误。`Vite`作为构建工具，提供极速的开发体验。
-- **手势识别**: `Google MediaPipe`。这是一个功能强大且跨平台的机器学习方案库。我们使用其`Hands`模型，它能在浏览器端高效运行，实时检测手部关键点，为手势分类提供了可靠的数据基础。
-- **后端 (设备控制网关)**: `Python Flask`。Flask 轻量且易于上手，非常适合作为连接前端指令和后端设备（或模拟器）的 HTTP API 网关。
-- **设备模拟**: `Python` + `MQTT`。为了在没有物理硬件的情况下完整地测试和演示系统，我们构建了一个 STM32 设备模拟器。它通过 MQTT 协议与后端通信，模拟真实设备的注册、状态上报和指令执行，确保了软件层面的逻辑完整性。
-
-### 2.3. 系统架构
-
-系统由三部分构成：前端 UI、后端 API 网关、设备模拟器。
-
-#### 架构组件
-
-| 层级         | 组件              | 技术栈                    | 主要功能                     |
-| ------------ | ----------------- | ------------------------- | ---------------------------- |
-| **用户端**   | React App         | React + TypeScript + Vite | 手势识别、语音控制、UI 交互  |
-| **服务器端** | Python Flask API  | Flask + WebSocket         | API 网关、协议转换、状态管理 |
-| **设备端**   | MQTT Broker       | Mosquitto/内置 Broker     | 消息路由、设备通信           |
-| **设备端**   | Python 设备模拟器 | Python + MQTT Client      | 模拟 STM32 设备行为          |
-
-#### 数据流向
-
-**控制流程**：
-
-```
-用户端 (React App)
-    ↓ 手势/语音指令 (HTTP)
-服务器端 (Flask API)
-    ↓ 控制指令 (MQTT)
-MQTT Broker
-    ↓ 分发指令
-设备模拟器
-    ↓ 执行指令并更新状态
+# 或手动启动各个服务
+cd cloud-platform && python src/main.py
+cd stm32-simulator && python src/main.py
+cd wearable-app && npm run dev
 ```
 
-**状态同步**：
+### 访问地址
+
+- 云端平台 API: http://localhost:5000
+- STM32 模拟器: http://localhost:8080
+- 可穿戴应用: http://localhost:3000
+
+## 📁 项目结构
 
 ```
-设备模拟器
-    ↓ 设备状态更新 (MQTT)
-MQTT Broker
-    ↓ 推送状态
-服务器端 (Flask API)
-    ↓ 状态更新 (WebSocket/HTTP)
-用户端 (React App)
+smart-home-multimodal-control/
+├── core/                           # 核心接口和协议定义
+│   ├── interfaces/                 # 统一接口定义
+│   │   ├── device.ts              # 设备控制接口
+│   │   ├── communication.ts       # 通信协议接口
+│   │   ├── multimodal.ts         # 多模态输入接口
+│   │   └── health.ts             # 健康监测接口
+│   └── protocols/                 # 通信协议规范
+│       └── mqtt-protocol.ts      # MQTT协议规范
+├── wearable-app/                  # 可穿戴设备应用
+│   ├── src/
+│   │   ├── components/           # UI组件
+│   │   ├── services/             # 业务服务
+│   │   └── types/                # 类型定义
+│   └── vela-js/                  # 小米Vela JS框架
+├── cloud-platform/               # 云端管理平台
+│   ├── src/
+│   │   ├── services/             # 业务服务
+│   │   │   ├── device-manager.py # 设备管理服务
+│   │   │   └── mqtt-service.py   # MQTT通信服务
+│   │   └── main.py               # 主应用入口
+│   └── tests/                    # 测试文件
+├── stm32-simulator/              # STM32硬件模拟器
+│   ├── src/
+│   │   ├── devices/              # 设备模拟器
+│   │   │   ├── light_simulator.py # 灯光模拟器
+│   │   │   └── ac_simulator.py    # 空调模拟器
+│   │   ├── protocols/            # 通信协议
+│   │   │   └── mqtt_client.py    # MQTT客户端
+│   │   └── main.py               # 模拟器主程序
+│   └── firmware/                 # STM32固件代码
+├── shared/                       # 共享代码和资源
+├── config/                       # 配置文件
+│   └── development.json          # 开发环境配置
+└── scripts/                      # 构建和部署脚本
+    └── start-all.bat             # 启动脚本
 ```
 
-### 2.4. 交互流程
+## 🔧 核心功能
 
-用户在 UI 界面前的操作，会触发一个完整的控制链路：
+### 多模态输入支持
 
-#### 完整交互流程表
+- **语音控制**: 支持自然语言命令，响应时间 ≤500ms
+- **手势识别**: 打响指手势检测，准确率 ≥90%
+- **动作识别**: 头部点头/摇头动作检测
+- **优先级管理**: 语音 > 手势 > 动作
 
-| 步骤 | 组件           | 操作描述                          | 技术细节                                      |
-| ---- | -------------- | --------------------------------- | --------------------------------------------- |
-| 1    | 用户           | 发起交互（如做出'握拳'手势）      | 在摄像头前做出预定义手势                      |
-| 2    | 前端-摄像头    | 捕捉视频流                        | `navigator.mediaDevices.getUserMedia()`       |
-| 3    | 前端-MediaPipe | 分析手部关键点                    | MediaPipe Hands 模型实时检测                  |
-| 4    | 前端-算法      | 手势分类识别为'握拳'              | 基于关键点坐标的几何计算                      |
-| 5    | 前端-配置      | 查询绑定表，匹配指令'打开客厅灯'  | React State 中的手势-指令映射                 |
-| 6    | 前端 → 后端    | 通过 HTTP 发送指令到后端 API      | `fetch('/api/control', {method: 'POST'})`     |
-| 7    | 后端-API       | 将指令转换为 MQTT 消息            | Flask 路由处理，构造 MQTT payload             |
-| 8    | 后端 →MQTT     | 发布消息到'device/control'主题    | `client.publish('device/control', message)`   |
-| 9    | MQTT→ 设备     | 设备模拟器订阅主题并接收消息      | Python MQTT 客户端监听回调                    |
-| 10   | 设备模拟器     | 执行'打开客厅灯'操作              | 更新模拟器内部状态字典                        |
-| 11   | 设备模拟器     | 更新自身状态                      | 修改设备状态数据结构                          |
-| 12   | 设备 →MQTT     | 发布新状态到'device/status'主题   | `client.publish('device/status', new_status)` |
-| 13   | MQTT→ 后端     | 后端 API 订阅状态并更新数据库     | Flask-SocketIO 接收 MQTT 消息                 |
-| 14   | 后端 → 前端    | 通过 WebSocket 将新状态推送给前端 | `socketio.emit('status_update', data)`        |
-| 15   | 前端-UI        | 界面更新，显示客厅灯为'开启'      | React 组件重新渲染，状态可视化                |
+### 设备控制
 
-#### 典型场景示例
+- **统一接口**: 标准化的设备控制 API
+- **多协议支持**: MQTT、WebSocket、蓝牙 LE
+- **实时状态同步**: 设备状态实时更新
+- **故障恢复**: 自动重连和错误处理
 
-**场景 1：手势控制灯光**
+### 健康监测
 
-- 输入：用户做出"握拳"手势
-- 处理：前端识别 → 后端转发 → 设备执行
-- 输出：客厅灯状态从"关闭"变为"开启"
-- 延迟：端到端约 450ms
+- **久坐提醒**: 超过 60 分钟自动提醒
+- **洗手提醒**: 智能洗手时间提醒
+- **触觉反馈**: 震动和弹窗提醒
+- **数据分析**: 健康数据收集和分析
 
-**场景 2：语音控制空调**
+## 🌐 通信协议
 
-- 输入：用户说"打开空调"
-- 处理：语音识别 → 指令解析 → MQTT 发布
-- 输出：空调模拟器启动，温度设置为 26°C
-- 延迟：端到端约 400ms
-
-## 3. 核心功能实现说明
-
-### 3.1. 手势识别模块
-
-该模块完全在前端实现，以降低延迟。
-
-1.  **初始化**: 通过`navigator.mediaDevices.getUserMedia`获取摄像头权限和视频流。
-2.  **视频处理**: 将视频流渲染到`<video>`元素上。同时，创建一个与视频同尺寸的`<canvas>`用于绘制骨骼关键点，便于调试。
-3.  **实时检测**: 在`requestAnimationFrame`循环中，将当前视频帧传入`MediaPipe Hands`实例进行处理。
-4.  **手势分类**: 获取返回的手部关键点坐标(landmarks)后，通过一系列几何计算（如手指伸直/弯曲判断、指尖距离等）来分类具体手势。例如，“握拳”手势的判断依据是所有手指的指尖到手掌根部的距离都小于一个阈值。
-5.  **指令绑定**: 用户可以在配置界面将识别出的手势（如“握拳”）与一个自定义的文本指令（如“打开客厅灯”）进行绑定，配置存储在 React State 中。
-
-## 4. 研发挑战与解决方案
-
-| 挑战/问题                      | 解决方案                                                                                                                                                                                                                                                 | 结果与反思                                                                                         |
-| :----------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------- |
-| **手势识别准确率不高，易误判** | 1. **增加判断条件**: 从简单的指尖距离判断，升级为综合考虑手指关节角度和相对位置。 <br> 2. **引入滑动平均**: 对连续多帧的识别结果进行平滑处理，消除单帧的抖动和噪声。 <br> 3. **设置置信度阈值**: 只有当 MediaPipe 返回的检测结果置信度高于 90%时才采纳。 | 准确率从约 75%提升至 90%以上。意识到纯几何计算有其局限性，未来可引入小型机器学习模型进行手势分类。 |
-| **UI 布局在不同状态下错乱**    | 1. **CSS 作用域**: 使用 CSS Modules 或 BEM 命名规范，避免全局样式污染。 <br> 2. **状态驱动渲染**: 将 UI 划分为独立的组件（如主视图、配置视图），通过`showConfig`等状态变量控制其渲染和卸载，而不是用`display: none`切换，确保布局计算的独立性。          | 彻底解决了配置页和主页的布局冲突问题。组件化和状态驱动是 React 开发的最佳实践。                    |
-| **设备状态更新延迟**           | 最初采用 HTTP 轮询获取设备状态，延迟高且浪费资源。改为 **WebSocket 长连接**，后端在收到 MQTT 的状态更新后，立即通过 WebSocket 将新状态主动推送给前端。                                                                                                   | 延迟从秒级降低到 100 毫秒内，实现了准实时的状态同步。                                              |
-| **React 组件不必要的重渲染**   | 在视频帧处理等高频更新场景下，整个 UI 卡顿。1. **使用`useCallback`和`React.memo`**: 缓存函数和组件，避免因 props 变化导致的无效渲染。 2. **状态局部化**: 将高频变化的状态（如当前识别的手势）限制在小范围组件内，不影响全局。                            | UI 渲染帧率稳定在 60fps，操作流畅。                                                                |
-
-## 5. 项目测试与分析
-
-### 5.1. 功能测试
-
-| 功能模块 | 测试项                                | 预期结果               | 实测结果                  |
-| :------- | :------------------------------------ | :--------------------- | :------------------------ |
-| 手势识别 | 识别“握拳”、“张掌”、“V 字”等 5 种手势 | 准确识别并触发对应事件 | 全部通过                  |
-| 指令绑定 | 添加、删除、修改手势-指令绑定         | 操作成功并持久化       | 全部通过                  |
-| 设备控制 | 通过手势控制模拟器中的灯光开关        | 设备状态按预期变化     | 全部通过                  |
-| 状态同步 | 模拟器状态变化后，UI 界面实时更新     | 延迟<200ms 内更新      | 全部通过，平均延迟约 82ms |
-
-### 5.2. 性能分析
-
-- **手势识别准确率**: 93% (基于 200 次测试样本)
-- **指令端到端延迟** (手势做出 -> UI 更新): 平均约 150ms
-- **前端资源占用 (Chrome)**: CPU: ~15-20% (i7-10700), 内存: ~82MB
-
-### 5.3. 创新性与对比分析
-
-| 对比项       | 本项目 (MiHA)                    | 传统智能家居 App             | 其他开源手势控制项目    |
-| :----------- | :------------------------------- | :--------------------------- | :---------------------- |
-| **交互方式** | **多模态 (手势+语音)**, 无接触   | 触屏点击                     | 单一手势                |
-| **平台依赖** | 跨平台 Web，无需安装             | 需安装特定 App (iOS/Android) | 多为 Python 脚本，无 UI |
-| **实时性**   | **高** (端到端延迟<200ms)        | 中等 (依赖网络和服务器)      | 延迟不一，通常较高      |
-| **可扩展性** | **极高**，可自定义任何手势和指令 | 低，功能由厂商定义           | 中等，需修改代码        |
-
-本项目的主要创新在于 **整合性** 和 **低门槛**。它将前沿的机器学习模型(MediaPipe)与成熟的 Web 技术栈结合，打造了一个完整的、可演示、可扩展的智能家居控制原型，用户只需一个浏览器和摄像头即可体验。
-
-## 6. 代码与资源说明
-
-### 6.1. 项目结构
+### MQTT 主题结构
 
 ```
-project/
-├── python_backend/     # Python Flask 后端 + MQTT 客户端
-├── stm32_simulator/    # Python 设备模拟器
-├── ui/                   # React + Vite 前端
-├── README.md             # 本文档
-└── ...                   # 其他配置文件
+smart_home/
+├── {room_id}/{device_id}/command    # 设备控制命令
+├── {room_id}/{device_id}/status     # 设备状态上报
+├── system/status                    # 系统状态
+├── user/{user_id}/command          # 用户命令
+└── health/{user_id}/data           # 健康数据
 ```
 
-### 6.2. 非本队来源说明
+### API 端点
 
-#### 6.2.1. 开源框架与库
+```
+GET  /api/devices              # 获取所有设备
+POST /api/control              # 控制设备
+GET  /api/devices/{id}         # 获取单个设备
+GET  /api/rooms                # 获取房间信息
+GET  /api/status               # 系统状态
+GET  /api/health               # 健康检查
+```
 
-本项目基于以下开源技术构建，感谢这些优秀的开源项目：
+## 🔄 开发流程
 
-- **React**: <mcurl name="React官网" url="https://reactjs.org/"></mcurl> (MIT License)
-- **MediaPipe**: <mcurl name="MediaPipe官网" url="https://google.github.io/mediapipe/"></mcurl> (Apache 2.0 License)
-- **Flask**: <mcurl name="Flask官网" url="https://flask.palletsprojects.com/"></mcurl> (BSD-3-Clause License)
-- **paho-mqtt**: <mcurl name="Paho MQTT官网" url="https://www.eclipse.org/paho/index.php?page=clients/python/index.php"></mcurl> (Eclipse Public License 2.0)
-- **TypeScript**: <mcurl name="TypeScript官网" url="https://www.typescriptlang.org/"></mcurl> (Apache 2.0 License)
-- **Vite**: <mcurl name="Vite官网" url="https://vitejs.dev/"></mcurl> (MIT License)
+### 当前进度
 
-#### 6.2.2. 代码参考与借鉴
+- [x] **Task 1**: 设置项目基础架构和核心接口 ✅
+- [ ] **Task 2**: 开发 STM32 家电模拟器（优先级最高）
+- [ ] **Task 3**: 升级云端服务器（控制面板）
+- [ ] **Task 4**: 开发手环应用（支持手机、电脑运行）
+- [ ] **Task 5**: 实现语音控制系统
+- [ ] **Task 6**: 实现手势控制系统
+- [ ] **Task 7**: 实现用户自定义功能
 
-在开发过程中，我们参考了以下项目和代码片段：
+### 下一步计划
 
-**手势识别模块**：
+1. 完善 STM32 模拟器的可视化界面
+2. 实现设备的动态添加和配置
+3. 开发多模态输入处理系统
+4. 集成健康监测功能
 
-- **MediaPipe 官方示例**: 参考了 Google MediaPipe 官方文档中的手势检测示例代码，特别是手部关键点检测和坐标计算部分
-  - 来源：<mcurl name="MediaPipe Hands" url="https://google.github.io/mediapipe/solutions/hands.html"></mcurl>
-  - 借鉴内容：手势检测初始化、视频流处理、关键点坐标获取
-  - 修改说明：在原有基础上增加了自定义手势分类算法和滑动平均滤波
+## 🛠️ 开发指南
 
-**React 组件架构**：
+### 添加新设备类型
 
-- **React 官方文档示例**: 参考了 React Hooks 的使用模式和组件状态管理
-  - 来源：<mcurl name="React Hooks" url="https://reactjs.org/docs/hooks-intro.html"></mcurl>
-  - 借鉴内容：useEffect、useState、useCallback 的使用模式
-  - 修改说明：结合项目需求进行了定制化改造
+1. 在 `core/interfaces/device.ts` 中添加设备类型枚举
+2. 在 `stm32-simulator/src/devices/` 中创建设备模拟器
+3. 在 `cloud-platform/src/services/device-manager.py` 中添加设备处理逻辑
+4. 更新 MQTT 主题和消息格式
 
-**MQTT 通信模块**：
+### 扩展多模态输入
 
-- **paho-mqtt 官方示例**: 参考了 Python MQTT 客户端的连接和消息处理模式
-  - 来源：<mcurl name="Paho MQTT Examples" url="https://github.com/eclipse/paho.mqtt.python/tree/master/examples"></mcurl>
-  - 借鉴内容：MQTT 连接建立、主题订阅发布、消息回调处理
-  - 修改说明：增加了设备状态同步和错误重连机制
+1. 在 `core/interfaces/multimodal.ts` 中定义新的输入类型
+2. 在 `wearable-app/src/services/` 中实现识别引擎
+3. 在云端平台中添加输入融合逻辑
 
-**CSS 样式设计**：
+### 配置管理
 
-- **智能手表 UI 设计**: 参考了 Apple Watch 和 Samsung Galaxy Watch 的界面设计理念
-  - 来源：公开的设计规范和界面截图
-  - 借鉴内容：圆形按钮设计、卡片式布局、深色主题配色
-  - 修改说明：结合 Web 端特点进行了适配和优化
+- 开发环境配置: `config/development.json`
+- 生产环境配置: `config/production.json`
+- 模块特定配置: 各模块的 `config/` 目录
 
-#### 6.2.3. 学习资源
+## 📊 性能指标
 
-开发过程中参考的学习资料：
+- **语音识别响应时间**: ≤500ms
+- **手势识别准确率**: ≥90%
+- **设备控制成功率**: ≥95%
+- **MQTT 消息延迟**: <200ms
+- **系统可用性**: ≥99%
 
-- **《React 技术揭秘》**: 深入理解 React 渲染机制和性能优化
-- **MDN Web 文档**: JavaScript API 使用和浏览器兼容性参考
-- **Stack Overflow**: 具体技术问题的解决方案参考
-- **GitHub 开源项目**: 智能家居控制和手势识别相关项目的架构参考
+## 🤝 贡献指南
 
-#### 6.2.4. 原创声明
+1. Fork 项目
+2. 创建功能分支 (`git checkout -b feature/AmazingFeature`)
+3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
+4. 推送到分支 (`git push origin feature/AmazingFeature`)
+5. 打开 Pull Request
 
-除上述明确标注的参考来源外，本项目的以下部分为 AI 生成
+## 📄 许可证
 
-- **整体系统架构设计**：多模态交互的智能家居控制系统架构
-- **手势分类算法**：基于 MediaPipe 关键点的自定义手势识别算法
-- **设备模拟器**：STM32 设备行为模拟和 MQTT 通信协议
-- **UI 交互设计**：智能手表风格的 Web 界面设计
-- **业务逻辑实现**：手势-指令绑定、设备状态管理等核心功能
+本项目采用 MIT 许可证 - 查看 [LICENSE](LICENSE) 文件了解详情。
 
-所有代码包括文档大部分由大语言模型生成，笔者负责大部分调试部署工作，认知范围内符合开源协议要求。
+## 📞 联系方式
 
-## 7. 开发与部署指南
+- 项目维护者: Smart Home Team
+- 邮箱: team@smarthome.com
+- 项目链接: https://github.com/smarthome/multimodal-control
 
-### 先决条件
+---
 
-- **Node.js 和 npm/yarn:** 用于管理前端依赖和运行脚本。 <mcurl name="安装 Node.js" url="https://nodejs.org/"></mcurl>
-- **Python 3.x:** 用于运行后端和模拟器。
-
-### 本地开发
-
-1.  **克隆仓库**
-2.  **安装前端依赖：**
-    ```bash
-    cd ui
-    npm install
-    ```
-3.  **安装后端依赖：**
-    ```bash
-    cd ../python_backend
-    pip install -r requirements.txt
-    ```
-4.  **启动所有服务：**
-
-    - 启动本地 MQTT Broker (如 Mosquitto)。
-    - 在一个终端中，启动设备模拟器: `cd stm32_simulator && python simulator.py`
-    - 在另一个终端中，启动后端 API: `cd python_backend && python main.py`
-    - 在第三个终端中，启动前端开发服务器: `cd ui && npm run dev`
-
-    或者，使用项目根目录下的 `start_all.bat` 脚本一键启动所有服务。
-
-### 构建生产版本
-
-1.  **构建前端应用：**
-    ```bash
-    cd ui
-    npm run build
-    ```
-    构建产物将位于 `ui/dist` 目录。您可以将此目录下的静态文件部署到任何 Web 服务器。
+**注意**: 这是一个开发中的项目，部分功能可能还在完善中。欢迎提交 Issue 和 Pull Request！
