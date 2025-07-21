@@ -1,6 +1,6 @@
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
-import Home from "@/pages/Home";
-import { STM32Simulator } from "@/components/STM32Simulator";
+import Home from "./pages/Home";
+import { STM32Simulator } from "./components/STM32Simulator";
 
 export default function App() {
   return (

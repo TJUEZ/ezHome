@@ -376,5 +376,112 @@ class DeviceManager:
         
         return legacy_devices
 
+    # 同步方法版本（为了兼容性）
+    def get_device_sync(self, device_id: str) -> Optional[DeviceInfo]:
+        """获取设备信息（同步版本）"""
+        return self.devices.get(device_id)
+    
+    def get_all_devices_sync(self) -> List[DeviceInfo]:
+        """获取所有设备（同步版本）"""
+        return list(self.devices.values())
+    
+    def execute_command_sync(self, command: DeviceCommand) -> CommandResult:
+        """执行设备控制命令（同步版本）"""
+        start_time = time.time()
+        executed_at = datetime.now()
+        
+        try:
+            device = self.devices.get(command.device_id)
+            if not device:
+                return CommandResult(
+                    success=False,
+                    device_id=command.device_id,
+                    command=command,
+                    executed_at=executed_at,
+                    response_time=time.time() - start_time,
+                    error="Device not found"
+                )
+            
+            # 执行命令逻辑
+            success = self._execute_device_action_sync(device, command)
+            
+            if success:
+                # 更新设备状态
+                device.status.last_seen = datetime.now()
+                
+                # 触发状态变化回调
+                for callback in self.status_callbacks:
+                    try:
+                        callback(command.device_id, device.status)
+                    except Exception as e:
+                        print(f"Error in status callback: {e}")
+            
+            return CommandResult(
+                success=success,
+                device_id=command.device_id,
+                command=command,
+                executed_at=executed_at,
+                response_time=time.time() - start_time,
+                new_status=device.status if success else None
+            )
+            
+        except Exception as e:
+            return CommandResult(
+                success=False,
+                device_id=command.device_id,
+                command=command,
+                executed_at=executed_at,
+                response_time=time.time() - start_time,
+                error=str(e)
+            )
+    
+    def _execute_device_action_sync(self, device: DeviceInfo, command: DeviceCommand) -> bool:
+        """执行具体的设备动作（同步版本）"""
+        try:
+            action = command.action.lower()
+            
+            if action == "toggle":
+                # 切换电源状态
+                device.status.power = not device.status.power
+                device.status.properties["power"] = device.status.power
+                
+            elif action == "on":
+                device.status.power = True
+                device.status.properties["power"] = True
+                
+            elif action == "off":
+                device.status.power = False
+                device.status.properties["power"] = False
+                
+            elif action == "set_temperature" and command.value is not None:
+                if device.type in [DeviceType.AIR_CONDITIONER, DeviceType.AC]:
+                    temp = float(command.value)
+                    if 16 <= temp <= 30:
+                        device.status.properties["temperature"] = temp
+                    else:
+                        return False
+                else:
+                    return False
+                    
+            elif action == "set_brightness" and command.value is not None:
+                if device.type == DeviceType.LIGHT:
+                    brightness = int(command.value)
+                    if 0 <= brightness <= 100:
+                        device.status.properties["brightness"] = brightness
+                    else:
+                        return False
+                else:
+                    return False
+            else:
+                print(f"Unknown action: {action}")
+                return False
+            
+            print(f"Executed {action} on device {device.id}")
+            return True
+            
+        except Exception as e:
+            print(f"Error executing action {command.action} on device {device.id}: {e}")
+            return False
+
 # 全局设备管理器实例
 device_manager = DeviceManager()
