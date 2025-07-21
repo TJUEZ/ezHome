@@ -1,209 +1,166 @@
-# 多模态智能家居控制系统 v2.0
+# STM32 家电模拟器 (stm32_simulator)
 
-一个支持语音、手势、动作等多种交互方式的智能家居控制系统，采用分布式架构设计。
+一个基于 React + TypeScript + Vite 的 STM32 家电控制模拟器，提供可视化的家庭平面图编辑和 STM32 硬件仿真功能。
 
-## 🏗️ 系统架构
+## 功能特色
 
-系统由三个主要模块组成：
+### 🏠 家庭平面图编辑器
+- **可视化房间设计**：拖拽创建房间，实时预览房间大小和位置
+- **智能设备管理**：支持添加灯光、空调、风扇、电视等家电设备
+- **直观操作界面**：点击添加设备，拖拽调整位置
+- **房间管理**：支持房间的编辑、删除和重命名
 
-### 1. 可穿戴设备应用 (wearable-app/)
+### 🔧 STM32 硬件仿真面板
+- **真实硬件模拟**：仿照 Wokwi 风格，提供实体化的 STM32 开发板
+- **丰富的电子元件**：
+  - 真实 LED（带发光效果和引脚）
+  - 继电器模块（带状态指示）
+  - DHT 传感器（温湿度传感器）
+  - 7段数码管显示器
+- **面包板连接**：所有元件都安装在仿真面包板上
+- **杜邦线连接**：弯曲的连接线，模拟真实的杜邦线连接
+- **实时状态监控**：设备状态变化时，硬件组件会实时响应
 
-- **功能**: 用户界面层，运行在智能手环/手表上
-- **技术栈**: 小米 Vela JS 框架、TypeScript、Canvas API
-- **主要职责**: 多模态输入处理、设备控制界面、健康监测
+### ⚡ 实时映射与控制
+- **双向同步**：家电状态与 STM32 硬件组件实时同步
+- **仿真控制**：启动/停止仿真，观察设备状态变化
+- **代码生成**：自动生成对应的 STM32 控制代码
+- **一键下载**：生成的代码可直接下载使用
 
-### 2. 云端管理平台 (cloud-platform/)
+### 📱 多功能标签页
+- **主界面**：家庭平面图编辑和硬件仿真的分屏显示
+- **设备库**：丰富的家电设备选择
+- **代码生成**：查看和下载生成的 STM32 代码
+- **布局管理**：保存和加载不同的家庭布局方案
 
-- **功能**: 服务器层，提供设备管理和数据处理
-- **技术栈**: Python Flask、MQTT、WebSocket、SQLite
-- **主要职责**: 设备注册管理、命令路由处理、多模态输入融合
+## 技术栈
 
-### 3. STM32 硬件模拟器 (stm32-simulator/)
+- **前端框架**：React 18 + TypeScript
+- **构建工具**：Vite
+- **样式框架**：Tailwind CSS
+- **状态管理**：Zustand
+- **路由管理**：React Router
+- **图标库**：Lucide React
+- **通知组件**：Sonner
 
-- **功能**: 硬件层，模拟智能家居设备
-- **技术栈**: Python + Web 界面、ESP32 固件、MQTT
-- **主要职责**: 设备行为模拟、硬件状态可视化、MQTT 通信
-
-## 🚀 快速开始
+## 快速开始
 
 ### 环境要求
 
-- Python 3.8+
-- Node.js 16+
-- MQTT Broker (默认使用 broker.emqx.io)
+- Node.js >= 16.0.0
+- npm 或 pnpm
 
-### 启动所有服务
+### 安装依赖
 
 ```bash
-# Windows
-scripts\start-all.bat
+# 使用 npm
+npm install
 
-# 或手动启动各个服务
-cd cloud-platform && python src/main.py
-cd stm32-simulator && python src/main.py
-cd wearable-app && npm run dev
+# 或使用 pnpm（推荐）
+pnpm install
 ```
 
-### 访问地址
+### 启动开发服务器
 
-- 云端平台 API: http://localhost:5000
-- STM32 模拟器: http://localhost:8080
-- 可穿戴应用: http://localhost:3000
+```bash
+# 使用 npm
+npm run dev
 
-## 📁 项目结构
-
-```
-smart-home-multimodal-control/
-├── core/                           # 核心接口和协议定义
-│   ├── interfaces/                 # 统一接口定义
-│   │   ├── device.ts              # 设备控制接口
-│   │   ├── communication.ts       # 通信协议接口
-│   │   ├── multimodal.ts         # 多模态输入接口
-│   │   └── health.ts             # 健康监测接口
-│   └── protocols/                 # 通信协议规范
-│       └── mqtt-protocol.ts      # MQTT协议规范
-├── wearable-app/                  # 可穿戴设备应用
-│   ├── src/
-│   │   ├── components/           # UI组件
-│   │   ├── services/             # 业务服务
-│   │   └── types/                # 类型定义
-│   └── vela-js/                  # 小米Vela JS框架
-├── cloud-platform/               # 云端管理平台
-│   ├── src/
-│   │   ├── services/             # 业务服务
-│   │   │   ├── device-manager.py # 设备管理服务
-│   │   │   └── mqtt-service.py   # MQTT通信服务
-│   │   └── main.py               # 主应用入口
-│   └── tests/                    # 测试文件
-├── stm32-simulator/              # STM32硬件模拟器
-│   ├── src/
-│   │   ├── devices/              # 设备模拟器
-│   │   │   ├── light_simulator.py # 灯光模拟器
-│   │   │   └── ac_simulator.py    # 空调模拟器
-│   │   ├── protocols/            # 通信协议
-│   │   │   └── mqtt_client.py    # MQTT客户端
-│   │   └── main.py               # 模拟器主程序
-│   └── firmware/                 # STM32固件代码
-├── shared/                       # 共享代码和资源
-├── config/                       # 配置文件
-│   └── development.json          # 开发环境配置
-└── scripts/                      # 构建和部署脚本
-    └── start-all.bat             # 启动脚本
+# 或使用 pnpm
+pnpm dev
 ```
 
-## 🔧 核心功能
+### 代码检查
 
-### 多模态输入支持
-
-- **语音控制**: 支持自然语言命令，响应时间 ≤500ms
-- **手势识别**: 打响指手势检测，准确率 ≥90%
-- **动作识别**: 头部点头/摇头动作检测
-- **优先级管理**: 语音 > 手势 > 动作
-
-### 设备控制
-
-- **统一接口**: 标准化的设备控制 API
-- **多协议支持**: MQTT、WebSocket、蓝牙 LE
-- **实时状态同步**: 设备状态实时更新
-- **故障恢复**: 自动重连和错误处理
-
-### 健康监测
-
-- **久坐提醒**: 超过 60 分钟自动提醒
-- **洗手提醒**: 智能洗手时间提醒
-- **触觉反馈**: 震动和弹窗提醒
-- **数据分析**: 健康数据收集和分析
-
-## 🌐 通信协议
-
-### MQTT 主题结构
-
-```
-smart_home/
-├── {room_id}/{device_id}/command    # 设备控制命令
-├── {room_id}/{device_id}/status     # 设备状态上报
-├── system/status                    # 系统状态
-├── user/{user_id}/command          # 用户命令
-└── health/{user_id}/data           # 健康数据
+```bash
+# 运行 TypeScript 类型检查
+npm run check
+# 或
+pnpm check
 ```
 
-### API 端点
+### 构建生产版本
+
+```bash
+# 构建项目
+npm run build
+# 或
+pnpm build
+
+# 预览构建结果
+npm run preview
+# 或
+pnpm preview
+```
+
+## 使用说明
+
+### 1. 创建家庭布局
+
+1. 点击左侧工具栏的「添加房间」按钮
+2. 在画布上拖拽创建房间（会显示实时预览）
+3. 选择设备类型，点击房间内部添加家电设备
+4. 可以拖拽设备调整位置
+
+### 2. 硬件仿真
+
+1. 添加设备后，右侧硬件面板会自动生成对应的电子元件
+2. 点击「启动仿真」开始模拟
+3. 点击左侧的家电设备，观察右侧硬件组件的状态变化
+4. 连接线会显示信号传输状态
+
+### 3. 代码生成
+
+1. 切换到「代码生成」标签页
+2. 查看自动生成的 STM32 控制代码
+3. 点击「下载代码」获取完整的项目文件
+
+### 4. 布局管理
+
+1. 在「布局管理」标签页可以保存当前布局
+2. 支持加载之前保存的布局方案
+3. 可以管理多个不同的家庭布局
+
+## 项目结构
 
 ```
-GET  /api/devices              # 获取所有设备
-POST /api/control              # 控制设备
-GET  /api/devices/{id}         # 获取单个设备
-GET  /api/rooms                # 获取房间信息
-GET  /api/status               # 系统状态
-GET  /api/health               # 健康检查
+src/
+├── components/          # React 组件
+│   ├── HomeLayoutEditor.tsx    # 家庭平面图编辑器
+│   ├── STM32HardwarePanel.tsx  # STM32 硬件仿真面板
+│   ├── STM32Simulator.tsx      # 主模拟器组件
+│   ├── DeviceLibrary.tsx       # 设备库组件
+│   ├── CodeGenerator.tsx       # 代码生成器
+│   └── LayoutManager.tsx       # 布局管理器
+├── pages/               # 页面组件
+│   └── Home.tsx        # 首页
+├── hooks/               # 自定义 Hooks
+├── utils/               # 工具函数
+├── types/               # TypeScript 类型定义
+└── App.tsx             # 应用入口
 ```
 
-## 🔄 开发流程
+## 开发说明
 
-### 当前进度
+### 添加新的设备类型
 
-- [x] **Task 1**: 设置项目基础架构和核心接口 ✅
-- [ ] **Task 2**: 开发 STM32 家电模拟器（优先级最高）
-- [ ] **Task 3**: 升级云端服务器（控制面板）
-- [ ] **Task 4**: 开发手环应用（支持手机、电脑运行）
-- [ ] **Task 5**: 实现语音控制系统
-- [ ] **Task 6**: 实现手势控制系统
-- [ ] **Task 7**: 实现用户自定义功能
+1. 在 `types/` 中定义设备接口
+2. 在 `HomeLayoutEditor.tsx` 中添加设备图标和类型映射
+3. 在 `STM32HardwarePanel.tsx` 中添加对应的硬件组件渲染逻辑
+4. 更新代码生成器以支持新设备
 
-### 下一步计划
+### 自定义硬件组件
 
-1. 完善 STM32 模拟器的可视化界面
-2. 实现设备的动态添加和配置
-3. 开发多模态输入处理系统
-4. 集成健康监测功能
+硬件组件的渲染逻辑在 `STM32HardwarePanel.tsx` 中，可以通过修改组件样式和动画来自定义外观。
 
-## 🛠️ 开发指南
+## 许可证
 
-### 添加新设备类型
+MIT License
 
-1. 在 `core/interfaces/device.ts` 中添加设备类型枚举
-2. 在 `stm32-simulator/src/devices/` 中创建设备模拟器
-3. 在 `cloud-platform/src/services/device-manager.py` 中添加设备处理逻辑
-4. 更新 MQTT 主题和消息格式
+## 贡献
 
-### 扩展多模态输入
-
-1. 在 `core/interfaces/multimodal.ts` 中定义新的输入类型
-2. 在 `wearable-app/src/services/` 中实现识别引擎
-3. 在云端平台中添加输入融合逻辑
-
-### 配置管理
-
-- 开发环境配置: `config/development.json`
-- 生产环境配置: `config/production.json`
-- 模块特定配置: 各模块的 `config/` 目录
-
-## 📊 性能指标
-
-- **语音识别响应时间**: ≤500ms
-- **手势识别准确率**: ≥90%
-- **设备控制成功率**: ≥95%
-- **MQTT 消息延迟**: <200ms
-- **系统可用性**: ≥99%
-
-## 🤝 贡献指南
-
-1. Fork 项目
-2. 创建功能分支 (`git checkout -b feature/AmazingFeature`)
-3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
-4. 推送到分支 (`git push origin feature/AmazingFeature`)
-5. 打开 Pull Request
-
-## 📄 许可证
-
-本项目采用 MIT 许可证 - 查看 [LICENSE](LICENSE) 文件了解详情。
-
-## 📞 联系方式
-
-- 项目维护者: Smart Home Team
-- 邮箱: team@smarthome.com
-- 项目链接: https://github.com/smarthome/multimodal-control
+欢迎提交 Issue 和 Pull Request！
 
 ---
 
-**注意**: 这是一个开发中的项目，部分功能可能还在完善中。欢迎提交 Issue 和 Pull Request！
+**注意**：本项目仅用于教育和演示目的，生成的代码需要根据实际硬件进行调整。

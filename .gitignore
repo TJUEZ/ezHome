@@ -1,65 +1,24 @@
-# Tauri 和 Rust 相关
-/miha_control_system/target/
-/miha_control_system/Cargo.lock
-
-# Node.js 和前端依赖
-/ui/node_modules/
-/ui/dist/
-/ui/build/
-/ui/.vite/
-/ui/package-lock.json
-
-# 系统和编辑器文件
-.DS_Store
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-
-# 日志文件
+# Logs
+logs
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
 
-# 环境变量文件
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+node_modules
+dist
+dist-ssr
+*.local
 
-# 临时文件
-*.tmp
-*.temp
-
-# 操作系统生成的文件
-Thumbs.db
-ehthumbs.db
-Desktop.ini
-
-# 编译输出
-*.exe
-*.dll
-*.so
-*.dylib
-
-# 测试覆盖率报告
-coverage/
-*.lcov
-
-# 缓存目录
-.cache/
-.parcel-cache/
-
-# 其他大文件
-*.zip
-*.tar.gz
-*.rar
-*.7z
-*.iso
-*.dmg
-*.pkg
-*.deb
-*.rpm
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

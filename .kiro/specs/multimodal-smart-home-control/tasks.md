@@ -8,7 +8,8 @@
   - _Requirements: 6.1, 6.2_
 
 - [ ] 2. 开发 STM32 家电模拟器（优先级最高）
-- [ ] 2.1 创建类似 Wokwi 的 STM32 模拟器
+
+- [] 2.1 创建类似 Wokwi 的 STM32 模拟器
 
   - 开发可视化的 STM32 设备模拟器（Python + Web 界面）
   - 展示真实的 STM32 C 代码逻辑和 MQTT 协议实现
