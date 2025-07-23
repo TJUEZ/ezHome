@@ -1,0 +1,1097 @@
+<template>
+  <div class="settings-page">
+    <!-- 标题栏 -->
+    <div class="header">
+      <div class="back-btn" onclick="goBack">
+        <text class="back-icon">‹</text>
+      </div>
+      <text class="title">设置</text>
+      <div class="reset-btn" onclick="showResetDialog">
+        <text class="reset-icon">↻</text>
+      </div>
+    </div>
+
+    <!-- 用户信息 -->
+    <div class="user-section">
+      <div class="user-card">
+        <div class="user-avatar">
+          <text class="avatar-text">👤</text>
+        </div>
+        <div class="user-info">
+          <text class="user-name">{{ userName }}</text>
+          <text class="user-id">ID: {{ userId }}</text>
+        </div>
+        <div class="edit-profile-btn" onclick="editProfile">
+          <text class="edit-text">编辑</text>
+        </div>
+      </div>
+    </div>
+
+    <!-- 设置分组 -->
+    <div class="settings-groups">
+      <!-- 设备连接 -->
+      <div class="settings-group">
+        <div class="group-header">
+          <text class="group-title">设备连接</text>
+        </div>
+        
+        <div class="setting-item" onclick="showDeviceList">
+          <div class="setting-icon">
+            <text class="icon-text">📱</text>
+          </div>
+          <div class="setting-content">
+            <text class="setting-name">连接设备</text>
+            <text class="setting-desc">{{ connectedDevices }}台设备已连接</text>
+          </div>
+          <div class="setting-action">
+            <text class="action-arrow">›</text>
+          </div>
+        </div>
+        
+        <div class="setting-item">
+          <div class="setting-icon">
+            <text class="icon-text">📶</text>
+          </div>
+          <div class="setting-content">
+            <text class="setting-name">WiFi连接</text>
+            <text class="setting-desc">{{ wifiStatus }}</text>
+          </div>
+          <switch class="setting-switch" checked="{{ wifiEnabled }}" 
+                  onchange="toggleWifi"></switch>
+        </div>
+        
+        <div class="setting-item">
+          <div class="setting-icon">
+            <text class="icon-text">🔵</text>
+          </div>
+          <div class="setting-content">
+            <text class="setting-name">蓝牙</text>
+            <text class="setting-desc">{{ bluetoothStatus }}</text>
+          </div>
+          <switch class="setting-switch" checked="{{ bluetoothEnabled }}" 
+                  onchange="toggleBluetooth"></switch>
+        </div>
+      </div>
+
+      <!-- 显示设置 -->
+      <div class="settings-group">
+        <div class="group-header">
+          <text class="group-title">显示设置</text>
+        </div>
+        
+        <div class="setting-item">
+          <div class="setting-icon">
+            <text class="icon-text">☀️</text>
+          </div>
+          <div class="setting-content">
+            <text class="setting-name">屏幕亮度</text>
+            <text class="setting-desc">{{ brightness }}%</text>
+          </div>
+          <slider class="brightness-slider" min="10" max="100" value="{{ brightness }}"
+                  onchange="setBrightness"></slider>
+        </div>
+        
+        <div class="setting-item">
+          <div class="setting-icon">
+            <text class="icon-text">⏰</text>
+          </div>
+          <div class="setting-content">
+            <text class="setting-name">息屏时间</text>
+            <text class="setting-desc">{{ screenTimeout }}秒后息屏</text>
+          </div>
+          <div class="timeout-selector">
+            <div class="timeout-btn {{ screenTimeout === 15 ? 'active' : '' }}" 
+                 onclick="setScreenTimeout(15)">
+              <text class="timeout-text">15s</text>
+            </div>
+            <div class="timeout-btn {{ screenTimeout === 30 ? 'active' : '' }}" 
+                 onclick="setScreenTimeout(30)">
+              <text class="timeout-text">30s</text>
+            </div>
+            <div class="timeout-btn {{ screenTimeout === 60 ? 'active' : '' }}" 
+                 onclick="setScreenTimeout(60)">
+              <text class="timeout-text">60s</text>
+            </div>
+          </div>
+        </div>
+        
+        <div class="setting-item">
+          <div class="setting-icon">
+            <text class="icon-text">🌙</text>
+          </div>
+          <div class="setting-content">
+            <text class="setting-name">夜间模式</text>
+            <text class="setting-desc">自动调整屏幕色温</text>
+          </div>
+          <switch class="setting-switch" checked="{{ nightMode }}" 
+                  onchange="toggleNightMode"></switch>
+        </div>
+      </div>
+
+      <!-- 交互设置 -->
+      <div class="settings-group">
+        <div class="group-header">
+          <text class="group-title">交互设置</text>
+        </div>
+        
+        <div class="setting-item">
+          <div class="setting-icon">
+            <text class="icon-text">📳</text>
+          </div>
+          <div class="setting-content">
+            <text class="setting-name">震动强度</text>
+            <text class="setting-desc">{{ vibrationIntensity }}级</text>
+          </div>
+          <slider class="vibration-slider" min="1" max="5" value="{{ vibrationIntensity }}"
+                  onchange="setVibrationIntensity"></slider>
+        </div>
+        
+        <div class="setting-item">
+          <div class="setting-icon">
+            <text class="icon-text">🔊</text>
+          </div>
+          <div class="setting-content">
+            <text class="setting-name">提示音</text>
+            <text class="setting-desc">操作反馈音效</text>
+          </div>
+          <switch class="setting-switch" checked="{{ soundEnabled }}" 
+                  onchange="toggleSound"></switch>
+        </div>
+        
+        <div class="setting-item">
+          <div class="setting-icon">
+            <text class="icon-text">👆</text>
+          </div>
+          <div class="setting-content">
+            <text class="setting-name">触摸灵敏度</text>
+            <text class="setting-desc">{{ touchSensitivity }}级</text>
+          </div>
+          <slider class="touch-slider" min="1" max="5" value="{{ touchSensitivity }}"
+                  onchange="setTouchSensitivity"></slider>
+        </div>
+        
+        <div class="setting-item">
+          <div class="setting-icon">
+            <text class="icon-text">🔄</text>
+          </div>
+          <div class="setting-content">
+            <text class="setting-name">抬腕亮屏</text>
+            <text class="setting-desc">抬起手腕自动亮屏</text>
+          </div>
+          <switch class="setting-switch" checked="{{ wakeOnRaise }}" 
+                  onchange="toggleWakeOnRaise"></switch>
+        </div>
+      </div>
+
+      <!-- 隐私安全 -->
+      <div class="settings-group">
+        <div class="group-header">
+          <text class="group-title">隐私安全</text>
+        </div>
+        
+        <div class="setting-item" onclick="showPrivacySettings">
+          <div class="setting-icon">
+            <text class="icon-text">🔒</text>
+          </div>
+          <div class="setting-content">
+            <text class="setting-name">隐私设置</text>
+            <text class="setting-desc">数据收集和使用权限</text>
+          </div>
+          <div class="setting-action">
+            <text class="action-arrow">›</text>
+          </div>
+        </div>
+        
+        <div class="setting-item">
+          <div class="setting-icon">
+            <text class="icon-text">📊</text>
+          </div>
+          <div class="setting-content">
+            <text class="setting-name">数据同步</text>
+            <text class="setting-desc">自动同步到云端</text>
+          </div>
+          <switch class="setting-switch" checked="{{ dataSyncEnabled }}" 
+                  onchange="toggleDataSync"></switch>
+        </div>
+        
+        <div class="setting-item" onclick="clearData">
+          <div class="setting-icon">
+            <text class="icon-text">🗑️</text>
+          </div>
+          <div class="setting-content">
+            <text class="setting-name">清除数据</text>
+            <text class="setting-desc">清除本地缓存数据</text>
+          </div>
+          <div class="setting-action">
+            <text class="action-arrow">›</text>
+          </div>
+        </div>
+      </div>
+
+      <!-- 系统信息 -->
+      <div class="settings-group">
+        <div class="group-header">
+          <text class="group-title">系统信息</text>
+        </div>
+        
+        <div class="setting-item">
+          <div class="setting-icon">
+            <text class="icon-text">📱</text>
+          </div>
+          <div class="setting-content">
+            <text class="setting-name">设备型号</text>
+            <text class="setting-desc">{{ deviceModel }}</text>
+          </div>
+        </div>
+        
+        <div class="setting-item">
+          <div class="setting-icon">
+            <text class="icon-text">🔋</text>
+          </div>
+          <div class="setting-content">
+            <text class="setting-name">电池状态</text>
+            <text class="setting-desc">{{ batteryLevel }}% {{ batteryStatus }}</text>
+          </div>
+        </div>
+        
+        <div class="setting-item">
+          <div class="setting-icon">
+            <text class="icon-text">💾</text>
+          </div>
+          <div class="setting-content">
+            <text class="setting-name">存储空间</text>
+            <text class="setting-desc">已用 {{ usedStorage }}MB / {{ totalStorage }}MB</text>
+          </div>
+        </div>
+        
+        <div class="setting-item">
+          <div class="setting-icon">
+            <text class="icon-text">ℹ️</text>
+          </div>
+          <div class="setting-content">
+            <text class="setting-name">应用版本</text>
+            <text class="setting-desc">v{{ appVersion }}</text>
+          </div>
+        </div>
+        
+        <div class="setting-item" onclick="checkUpdate">
+          <div class="setting-icon">
+            <text class="icon-text">🔄</text>
+          </div>
+          <div class="setting-content">
+            <text class="setting-name">检查更新</text>
+            <text class="setting-desc">{{ updateStatus }}</text>
+          </div>
+          <div class="setting-action">
+            <text class="action-arrow">›</text>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 重置确认弹窗 -->
+    <div class="reset-dialog" if="{{ showResetConfirm }}">
+      <div class="dialog-content">
+        <div class="dialog-header">
+          <text class="dialog-title">重置设置</text>
+        </div>
+        
+        <div class="dialog-body">
+          <text class="dialog-message">确定要重置所有设置到默认值吗？</text>
+          <text class="dialog-warning">此操作不可撤销</text>
+        </div>
+        
+        <div class="dialog-actions">
+          <div class="dialog-btn cancel" onclick="hideResetDialog">
+            <text class="btn-text">取消</text>
+          </div>
+          <div class="dialog-btn confirm" onclick="resetSettings">
+            <text class="btn-text">重置</text>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 设备列表弹窗 -->
+    <div class="device-modal" if="{{ showDeviceModal }}">
+      <div class="modal-content">
+        <div class="modal-header">
+          <text class="modal-title">连接设备</text>
+          <div class="close-btn" onclick="hideDeviceList">
+            <text class="close-text">×</text>
+          </div>
+        </div>
+        
+        <div class="device-list">
+          <div class="device-item" for="{{ deviceList }}">
+            <div class="device-icon">
+              <text class="device-icon-text">{{ $item.icon }}</text>
+            </div>
+            <div class="device-info">
+              <text class="device-name">{{ $item.name }}</text>
+              <text class="device-status">{{ $item.status }}</text>
+            </div>
+            <div class="device-action">
+              <div class="connect-btn {{ $item.connected ? 'connected' : '' }}" 
+                   onclick="toggleDevice($item, $idx)">
+                <text class="connect-text">{{ $item.connected ? '已连接' : '连接' }}</text>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="scan-section">
+          <div class="scan-btn {{ isScanning ? 'scanning' : '' }}" onclick="toggleScan">
+            <text class="scan-text">{{ isScanning ? '扫描中...' : '扫描设备' }}</text>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from "@system.router"
+import device from "@system.device"
+import battery from "@system.battery"
+import storage from "@system.storage"
+import vibrator from "@system.vibrator"
+
+export default {
+  private: {
+    // 用户信息
+    userName: '智能家居用户',
+    userId: '12345678',
+    
+    // 连接状态
+    connectedDevices: 3,
+    wifiEnabled: true,
+    wifiStatus: '已连接到 Home_WiFi',
+    bluetoothEnabled: true,
+    bluetoothStatus: '已连接',
+    
+    // 显示设置
+    brightness: 75,
+    screenTimeout: 30,
+    nightMode: false,
+    
+    // 交互设置
+    vibrationIntensity: 3,
+    soundEnabled: true,
+    touchSensitivity: 3,
+    wakeOnRaise: true,
+    
+    // 隐私安全
+    dataSyncEnabled: true,
+    
+    // 系统信息
+    deviceModel: 'Smart Watch Pro',
+    batteryLevel: 85,
+    batteryStatus: '正常',
+    usedStorage: 128,
+    totalStorage: 512,
+    appVersion: '1.2.3',
+    updateStatus: '已是最新版本',
+    
+    // 弹窗状态
+    showResetConfirm: false,
+    showDeviceModal: false,
+    isScanning: false,
+    
+    // 设备列表
+    deviceList: [
+      {
+        id: 'light_001',
+        name: '客厅智能灯',
+        icon: '💡',
+        status: '在线',
+        connected: true
+      },
+      {
+        id: 'ac_001',
+        name: '卧室空调',
+        icon: '❄️',
+        status: '在线',
+        connected: true
+      },
+      {
+        id: 'curtain_001',
+        name: '阳台窗帘',
+        icon: '🪟',
+        status: '在线',
+        connected: true
+      },
+      {
+        id: 'tv_001',
+        name: '客厅电视',
+        icon: '📺',
+        status: '离线',
+        connected: false
+      }
+    ]
+  },
+
+  onInit() {
+    this.loadSettings()
+    this.updateSystemInfo()
+  },
+
+  goBack() {
+    router.back()
+  },
+
+  editProfile() {
+    console.log('编辑用户资料')
+    // 这里可以跳转到用户资料编辑页面
+  },
+
+  showDeviceList() {
+    this.showDeviceModal = true
+  },
+
+  hideDeviceList() {
+    this.showDeviceModal = false
+  },
+
+  toggleDevice(device, index) {
+    this.deviceList[index].connected = !this.deviceList[index].connected
+    
+    if (this.deviceList[index].connected) {
+      console.log('连接设备:', device.name)
+      this.connectedDevices++
+    } else {
+      console.log('断开设备:', device.name)
+      this.connectedDevices--
+    }
+    
+    // 震动反馈
+    vibrator.vibrate({ mode: 'short' })
+  },
+
+  toggleScan() {
+    this.isScanning = !this.isScanning
+    
+    if (this.isScanning) {
+      console.log('开始扫描设备')
+      // 模拟扫描过程
+      setTimeout(() => {
+        this.isScanning = false
+        console.log('扫描完成')
+      }, 3000)
+    }
+  },
+
+  toggleWifi(e) {
+    this.wifiEnabled = e.checked
+    this.wifiStatus = e.checked ? '已连接到 Home_WiFi' : '未连接'
+    console.log('WiFi:', e.checked ? '开启' : '关闭')
+  },
+
+  toggleBluetooth(e) {
+    this.bluetoothEnabled = e.checked
+    this.bluetoothStatus = e.checked ? '已连接' : '未连接'
+    console.log('蓝牙:', e.checked ? '开启' : '关闭')
+  },
+
+  setBrightness(e) {
+    this.brightness = e.progress
+    console.log('设置亮度:', this.brightness + '%')
+    
+    // 这里应该调用系统API设置屏幕亮度
+    try {
+      device.setScreenBrightness({
+        value: this.brightness / 100
+      })
+    } catch (error) {
+      console.log('设置亮度失败:', error)
+    }
+  },
+
+  setScreenTimeout(timeout) {
+    this.screenTimeout = timeout
+    console.log('设置息屏时间:', timeout + '秒')
+  },
+
+  toggleNightMode(e) {
+    this.nightMode = e.checked
+    console.log('夜间模式:', e.checked ? '开启' : '关闭')
+  },
+
+  setVibrationIntensity(e) {
+    this.vibrationIntensity = e.progress
+    console.log('设置震动强度:', this.vibrationIntensity + '级')
+    
+    // 测试震动
+    vibrator.vibrate({ 
+      mode: this.vibrationIntensity > 3 ? 'long' : 'short'
+    })
+  },
+
+  toggleSound(e) {
+    this.soundEnabled = e.checked
+    console.log('提示音:', e.checked ? '开启' : '关闭')
+  },
+
+  setTouchSensitivity(e) {
+    this.touchSensitivity = e.progress
+    console.log('设置触摸灵敏度:', this.touchSensitivity + '级')
+  },
+
+  toggleWakeOnRaise(e) {
+    this.wakeOnRaise = e.checked
+    console.log('抬腕亮屏:', e.checked ? '开启' : '关闭')
+  },
+
+  showPrivacySettings() {
+    console.log('显示隐私设置')
+    // 这里可以跳转到隐私设置页面
+  },
+
+  toggleDataSync(e) {
+    this.dataSyncEnabled = e.checked
+    console.log('数据同步:', e.checked ? '开启' : '关闭')
+  },
+
+  clearData() {
+    console.log('清除本地数据')
+    // 这里应该清除应用的本地缓存数据
+    try {
+      storage.clear({
+        success: () => {
+          console.log('数据清除成功')
+          vibrator.vibrate({ mode: 'short' })
+        },
+        fail: (error) => {
+          console.log('数据清除失败:', error)
+        }
+      })
+    } catch (error) {
+      console.log('清除数据失败:', error)
+    }
+  },
+
+  checkUpdate() {
+    console.log('检查应用更新')
+    this.updateStatus = '检查中...'
+    
+    // 模拟检查更新
+    setTimeout(() => {
+      this.updateStatus = '已是最新版本'
+    }, 2000)
+  },
+
+  showResetDialog() {
+    this.showResetConfirm = true
+  },
+
+  hideResetDialog() {
+    this.showResetConfirm = false
+  },
+
+  resetSettings() {
+    // 重置所有设置到默认值
+    this.brightness = 75
+    this.screenTimeout = 30
+    this.nightMode = false
+    this.vibrationIntensity = 3
+    this.soundEnabled = true
+    this.touchSensitivity = 3
+    this.wakeOnRaise = true
+    this.dataSyncEnabled = true
+    
+    console.log('设置已重置到默认值')
+    this.hideResetDialog()
+    
+    // 震动反馈
+    vibrator.vibrate({ mode: 'long' })
+    
+    // 保存重置后的设置
+    this.saveSettings()
+  },
+
+  updateSystemInfo() {
+    // 更新系统信息
+    try {
+      // 获取电池信息
+      battery.getStatus({
+        success: (data) => {
+          this.batteryLevel = Math.round(data.level * 100)
+          this.batteryStatus = data.charging ? '充电中' : '正常'
+        },
+        fail: (error) => {
+          console.log('获取电池信息失败:', error)
+        }
+      })
+      
+      // 获取存储信息
+      storage.getInfo({
+        success: (data) => {
+          this.usedStorage = Math.round(data.usedSize / 1024 / 1024)
+          this.totalStorage = Math.round(data.totalSize / 1024 / 1024)
+        },
+        fail: (error) => {
+          console.log('获取存储信息失败:', error)
+        }
+      })
+      
+      // 获取设备信息
+      device.getInfo({
+        success: (data) => {
+          this.deviceModel = data.model || 'Smart Watch Pro'
+        },
+        fail: (error) => {
+          console.log('获取设备信息失败:', error)
+        }
+      })
+    } catch (error) {
+      console.log('更新系统信息失败:', error)
+    }
+  },
+
+  loadSettings() {
+    // 从本地存储加载设置
+    try {
+      storage.get({
+        key: 'app_settings',
+        success: (data) => {
+          if (data) {
+            const settings = JSON.parse(data)
+            Object.assign(this, settings)
+          }
+        },
+        fail: (error) => {
+          console.log('加载设置失败:', error)
+        }
+      })
+    } catch (error) {
+      console.log('加载设置失败:', error)
+    }
+  },
+
+  saveSettings() {
+    // 保存设置到本地存储
+    const settings = {
+      brightness: this.brightness,
+      screenTimeout: this.screenTimeout,
+      nightMode: this.nightMode,
+      vibrationIntensity: this.vibrationIntensity,
+      soundEnabled: this.soundEnabled,
+      touchSensitivity: this.touchSensitivity,
+      wakeOnRaise: this.wakeOnRaise,
+      dataSyncEnabled: this.dataSyncEnabled,
+      wifiEnabled: this.wifiEnabled,
+      bluetoothEnabled: this.bluetoothEnabled
+    }
+    
+    try {
+      storage.set({
+        key: 'app_settings',
+        value: JSON.stringify(settings),
+        success: () => {
+          console.log('设置保存成功')
+        },
+        fail: (error) => {
+          console.log('设置保存失败:', error)
+        }
+      })
+    } catch (error) {
+      console.log('保存设置失败:', error)
+    }
+  }
+}
+</script>
+
+<style>
+.settings-page {
+  width: 100%;
+  height: 100%;
+  background-color: #000000;
+  color: #ffffff;
+  padding: 20px;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 30px;
+}
+
+.back-btn, .reset-btn {
+  width: 40px;
+  height: 40px;
+  justify-content: center;
+  align-items: center;
+}
+
+.back-icon, .reset-icon {
+  font-size: 24px;
+  color: #ffffff;
+}
+
+.title {
+  font-size: 20px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.user-section {
+  margin-bottom: 30px;
+}
+
+.user-card {
+  display: flex;
+  align-items: center;
+  background-color: #1a1a1a;
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.user-avatar {
+  width: 50px;
+  height: 50px;
+  border-radius: 25px;
+  background-color: #333333;
+  justify-content: center;
+  align-items: center;
+  margin-right: 15px;
+}
+
+.avatar-text {
+  font-size: 24px;
+}
+
+.user-info {
+  flex: 1;
+  flex-direction: column;
+}
+
+.user-name {
+  font-size: 16px;
+  color: #ffffff;
+  margin-bottom: 3px;
+}
+
+.user-id {
+  font-size: 12px;
+  color: #888888;
+}
+
+.edit-profile-btn {
+  padding: 8px 15px;
+  background-color: #38a169;
+  border-radius: 6px;
+}
+
+.edit-text {
+  font-size: 12px;
+  color: #ffffff;
+}
+
+.settings-groups {
+  flex-direction: column;
+}
+
+.settings-group {
+  margin-bottom: 25px;
+}
+
+.group-header {
+  margin-bottom: 10px;
+}
+
+.group-title {
+  font-size: 14px;
+  font-weight: bold;
+  color: #38a169;
+  margin-left: 5px;
+}
+
+.setting-item {
+  display: flex;
+  align-items: center;
+  background-color: #1a1a1a;
+  border-radius: 8px;
+  padding: 15px;
+  margin-bottom: 8px;
+}
+
+.setting-icon {
+  width: 40px;
+  height: 40px;
+  justify-content: center;
+  align-items: center;
+  margin-right: 15px;
+}
+
+.icon-text {
+  font-size: 18px;
+}
+
+.setting-content {
+  flex: 1;
+  flex-direction: column;
+}
+
+.setting-name {
+  font-size: 14px;
+  color: #ffffff;
+  margin-bottom: 3px;
+}
+
+.setting-desc {
+  font-size: 12px;
+  color: #888888;
+}
+
+.setting-action {
+  width: 30px;
+  height: 30px;
+  justify-content: center;
+  align-items: center;
+}
+
+.action-arrow {
+  font-size: 16px;
+  color: #888888;
+}
+
+.setting-switch {
+  width: 50px;
+  height: 30px;
+}
+
+.brightness-slider, .vibration-slider, .touch-slider {
+  width: 100px;
+  height: 20px;
+  margin-left: 10px;
+}
+
+.timeout-selector {
+  display: flex;
+  gap: 8px;
+}
+
+.timeout-btn {
+  padding: 6px 12px;
+  background-color: #333333;
+  border-radius: 4px;
+  border: 1px solid #555555;
+}
+
+.timeout-btn.active {
+  background-color: #38a169;
+  border-color: #38a169;
+}
+
+.timeout-text {
+  font-size: 10px;
+  color: #ffffff;
+}
+
+.reset-dialog {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: #cc000000;
+  justify-content: center;
+  align-items: center;
+}
+
+.dialog-content {
+  width: 80%;
+  background-color: #1a1a1a;
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.dialog-header {
+  margin-bottom: 15px;
+}
+
+.dialog-title {
+  font-size: 16px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+}
+
+.dialog-body {
+  margin-bottom: 20px;
+  flex-direction: column;
+  align-items: center;
+}
+
+.dialog-message {
+  font-size: 14px;
+  color: #ffffff;
+  text-align: center;
+  margin-bottom: 5px;
+}
+
+.dialog-warning {
+  font-size: 12px;
+  color: #e53e3e;
+  text-align: center;
+}
+
+.dialog-actions {
+  display: flex;
+  gap: 15px;
+}
+
+.dialog-btn {
+  flex: 1;
+  height: 40px;
+  border-radius: 8px;
+  justify-content: center;
+  align-items: center;
+}
+
+.dialog-btn.cancel {
+  background-color: #666666;
+}
+
+.dialog-btn.confirm {
+  background-color: #e53e3e;
+}
+
+.btn-text {
+  font-size: 14px;
+  color: #ffffff;
+}
+
+.device-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: #cc000000;
+  justify-content: center;
+  align-items: center;
+}
+
+.modal-content {
+  width: 90%;
+  max-height: 80%;
+  background-color: #1a1a1a;
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.modal-title {
+  font-size: 18px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.close-btn {
+  width: 30px;
+  height: 30px;
+  justify-content: center;
+  align-items: center;
+}
+
+.close-text {
+  font-size: 20px;
+  color: #888888;
+}
+
+.device-list {
+  max-height: 300px;
+  overflow-y: auto;
+  margin-bottom: 20px;
+}
+
+.device-item {
+  display: flex;
+  align-items: center;
+  background-color: #333333;
+  border-radius: 8px;
+  padding: 15px;
+  margin-bottom: 10px;
+}
+
+.device-icon {
+  width: 40px;
+  height: 40px;
+  justify-content: center;
+  align-items: center;
+  margin-right: 15px;
+}
+
+.device-icon-text {
+  font-size: 20px;
+}
+
+.device-info {
+  flex: 1;
+  flex-direction: column;
+}
+
+.device-name {
+  font-size: 14px;
+  color: #ffffff;
+  margin-bottom: 3px;
+}
+
+.device-status {
+  font-size: 12px;
+  color: #888888;
+}
+
+.device-action {
+  width: 60px;
+}
+
+.connect-btn {
+  width: 100%;
+  height: 30px;
+  background-color: #38a169;
+  border-radius: 6px;
+  justify-content: center;
+  align-items: center;
+}
+
+.connect-btn.connected {
+  background-color: #666666;
+}
+
+.connect-text {
+  font-size: 10px;
+  color: #ffffff;
+}
+
+.scan-section {
+  border-top: 1px solid #333333;
+  padding-top: 15px;
+}
+
+.scan-btn {
+  width: 100%;
+  height: 40px;
+  background-color: #3182ce;
+  border-radius: 8px;
+  justify-content: center;
+  align-items: center;
+}
+
+.scan-btn.scanning {
+  background-color: #dd6b20;
+}
+
+.scan-text {
+  font-size: 14px;
+  color: #ffffff;
+}
+</style>

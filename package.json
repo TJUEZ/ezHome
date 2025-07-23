@@ -1,14 +1,22 @@
 {
-  "name": "project2721707-303809",
+  "name": "smart-home-realtime-sync",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
+  "description": "Smart home system with real-time synchronization between STM32 simulator, cloud platform, and wearable app",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "check": "tsc -b --noEmit"
+    "check": "tsc -b --noEmit",
+    "start:stm32": "cd stm32TOappliance_simulator && npm run dev",
+    "start:cloud": "cd cloud-platform && python app.py",
+    "start:wearable": "cd wearable-app && npm run preview:vela",
+    "start:all": "powershell -File scripts/start-all-services.ps1",
+    "stop:all": "powershell -File scripts/stop-all-services.bat",
+    "install:all": "npm install && cd stm32TOappliance_simulator && npm install && cd ../wearable-app && npm install",
+    "clean": "powershell -File cleanup.ps1"
   },
   "dependencies": {
     "clsx": "^2.1.1",

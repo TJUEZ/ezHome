@@ -3,7 +3,7 @@
 ## 项目整体架构
 
 ```
-smart-home-multimodal-control/
+smart-home-realtime-sync/
 ├── core/                           # 核心接口和协议定义
 │   ├── interfaces/                 # 统一接口定义
 │   │   ├── device.ts              # 设备控制接口
@@ -14,10 +14,7 @@ smart-home-multimodal-control/
 │   │   ├── mqtt-protocol.ts      # MQTT协议规范
 │   │   ├── websocket-protocol.ts # WebSocket协议规范
 │   │   └── bluetooth-protocol.ts # 蓝牙协议规范
-│   └── types/                     # 通用类型定义
-│       ├── common.ts             # 通用类型
-│       ├── events.ts             # 事件类型
-│       └── errors.ts             # 错误类型
+│   └── project-structure.md       # 项目结构文档
 ├── wearable-app/                  # 可穿戴设备应用（用户界面层）
 │   ├── src/
 │   │   ├── components/           # UI组件
@@ -43,24 +40,16 @@ smart-home-multimodal-control/
 │   ├── package.json
 │   ├── requirements.txt          # Python依赖
 │   └── README.md
-├── stm32-simulator/              # STM32硬件模拟器（硬件层）
-│   ├── src/
-│   │   ├── devices/              # 设备模拟器
-│   │   ├── protocols/            # 通信协议实现
-│   │   ├── ui/                   # 可视化界面
-│   │   ├── utils/                # 工具函数
-│   │   ├── config/               # 配置文件
-│   │   └── types/                # 模拟器特定类型
-│   ├── firmware/                 # STM32固件代码
-│   │   ├── main.c
-│   │   ├── device_control.c/h
-│   │   ├── mqtt_client.c/h
-│   │   ├── wifi_config.c/h
-│   │   └── sensors.c/h
-│   ├── web-interface/            # Web可视化界面
-│   ├── tests/                    # 测试文件
-│   ├── package.json
-│   └── README.md
+├── stm32TOappliance_simulator/    # STM32硬件模拟器（硬件层）
+│   ├── assets/                   # 静态资源
+│   ├── components/               # UI组件
+│   ├── hooks/                    # React钩子
+│   ├── lib/                      # 库和工具
+│   ├── pages/                    # 页面组件
+│   ├── App.tsx                   # 主应用组件
+│   ├── index.css                 # 全局样式
+│   ├── main.tsx                  # 入口文件
+│   └── vite-env.d.ts             # Vite环境类型定义
 ├── shared/                       # 共享代码和资源
 │   ├── utils/                    # 通用工具函数
 │   ├── constants/                # 常量定义

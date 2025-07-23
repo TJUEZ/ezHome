@@ -1,0 +1,673 @@
+<template>
+  <div class="multimodal-page">
+    <!-- 标题栏 -->
+    <div class="header">
+      <div class="back-btn" onclick="goBack">
+        <text class="back-icon">‹</text>
+      </div>
+      <text class="title">多模态管理</text>
+    </div>
+
+    <!-- 当前状态显示 -->
+    <div class="status-overview">
+      <div class="status-card">
+        <text class="status-title">当前输入状态</text>
+        <div class="active-inputs">
+          <div class="input-indicator {{ voiceActive ? 'active' : '' }}">
+            <text class="input-icon">🎤</text>
+            <text class="input-label">语音</text>
+          </div>
+          <div class="input-indicator {{ gestureActive ? 'active' : '' }}">
+            <text class="input-icon">👋</text>
+            <text class="input-label">手势</text>
+          </div>
+          <div class="input-indicator {{ motionActive ? 'active' : '' }}">
+            <text class="input-icon">📱</text>
+            <text class="input-label">动作</text>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 优先级设置 -->
+    <div class="priority-section">
+      <div class="section-header">
+        <text class="section-title">输入优先级</text>
+        <text class="section-desc">拖拽调整优先级顺序</text>
+      </div>
+      
+      <div class="priority-list">
+        <div class="priority-item" for="{{ priorityOrder }}" 
+             onclick="selectPriorityItem($idx)">
+          <div class="priority-number">
+            <text class="number-text">{{ $idx + 1 }}</text>
+          </div>
+          <div class="priority-content">
+            <text class="priority-icon">{{ $item.icon }}</text>
+            <div class="priority-info">
+              <text class="priority-name">{{ $item.name }}</text>
+              <text class="priority-desc">{{ $item.description }}</text>
+            </div>
+          </div>
+          <div class="drag-handle">
+            <text class="handle-icon">≡</text>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 冲突解决策略 -->
+    <div class="conflict-section">
+      <div class="section-header">
+        <text class="section-title">冲突解决策略</text>
+        <text class="section-desc">多种输入同时触发时的处理方式</text>
+      </div>
+      
+      <div class="strategy-options">
+        <div class="strategy-item {{ conflictStrategy === 'priority' ? 'selected' : '' }}" 
+             onclick="setConflictStrategy('priority')">
+          <div class="strategy-icon">
+            <text class="icon-text">🏆</text>
+          </div>
+          <div class="strategy-content">
+            <text class="strategy-name">优先级模式</text>
+            <text class="strategy-desc">按设定优先级执行最高优先级输入</text>
+          </div>
+        </div>
+        
+        <div class="strategy-item {{ conflictStrategy === 'latest' ? 'selected' : '' }}" 
+             onclick="setConflictStrategy('latest')">
+          <div class="strategy-icon">
+            <text class="icon-text">⏰</text>
+          </div>
+          <div class="strategy-content">
+            <text class="strategy-name">最新输入模式</text>
+            <text class="strategy-desc">执行最后触发的输入指令</text>
+          </div>
+        </div>
+        
+        <div class="strategy-item {{ conflictStrategy === 'combine' ? 'selected' : '' }}" 
+             onclick="setConflictStrategy('combine')">
+          <div class="strategy-icon">
+            <text class="icon-text">🔗</text>
+          </div>
+          <div class="strategy-content">
+            <text class="strategy-name">组合模式</text>
+            <text class="strategy-desc">尝试组合多种输入形成复合指令</text>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 高级设置 -->
+    <div class="advanced-section">
+      <div class="section-header">
+        <text class="section-title">高级设置</text>
+      </div>
+      
+      <div class="advanced-options">
+        <div class="option-row">
+          <text class="option-label">冲突检测窗口</text>
+          <div class="time-selector">
+            <div class="time-btn {{ conflictWindow === 500 ? 'active' : '' }}" 
+                 onclick="setConflictWindow(500)">
+              <text class="time-text">0.5秒</text>
+            </div>
+            <div class="time-btn {{ conflictWindow === 1000 ? 'active' : '' }}" 
+                 onclick="setConflictWindow(1000)">
+              <text class="time-text">1秒</text>
+            </div>
+            <div class="time-btn {{ conflictWindow === 2000 ? 'active' : '' }}" 
+                 onclick="setConflictWindow(2000)">
+              <text class="time-text">2秒</text>
+            </div>
+          </div>
+        </div>
+        
+        <div class="option-row">
+          <text class="option-label">输入确认延迟</text>
+          <slider class="delay-slider" min="0" max="1000" value="{{ confirmationDelay }}"
+                  onchange="setConfirmationDelay"></slider>
+          <text class="delay-value">{{ confirmationDelay }}ms</text>
+        </div>
+        
+        <div class="option-row">
+          <text class="option-label">启用调试模式</text>
+          <switch class="debug-switch" checked="{{ debugMode }}" 
+                  onchange="toggleDebugMode"></switch>
+        </div>
+      </div>
+    </div>
+
+    <!-- 测试区域 -->
+    <div class="test-section">
+      <div class="section-header">
+        <text class="section-title">冲突测试</text>
+        <text class="section-desc">模拟多输入冲突场景</text>
+      </div>
+      
+      <div class="test-buttons">
+        <div class="test-btn" onclick="simulateConflict('voice_gesture')">
+          <text class="test-text">语音+手势</text>
+        </div>
+        <div class="test-btn" onclick="simulateConflict('gesture_motion')">
+          <text class="test-text">手势+动作</text>
+        </div>
+        <div class="test-btn" onclick="simulateConflict('all')">
+          <text class="test-text">全部冲突</text>
+        </div>
+      </div>
+      
+      <div class="test-result" if="{{ testResult }}">
+        <text class="result-title">测试结果:</text>
+        <text class="result-text">{{ testResult }}</text>
+      </div>
+    </div>
+
+    <!-- 保存按钮 -->
+    <div class="save-section">
+      <div class="save-btn" onclick="saveSettings">
+        <text class="save-text">保存设置</text>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from "@system.router"
+
+export default {
+  private: {
+    voiceActive: false,
+    gestureActive: true,
+    motionActive: false,
+    
+    priorityOrder: [
+      {
+        id: 'voice',
+        name: '语音输入',
+        icon: '🎤',
+        description: '语音识别和自然语言处理'
+      },
+      {
+        id: 'gesture',
+        name: '手势识别',
+        icon: '👋',
+        description: '手部动作和响指识别'
+      },
+      {
+        id: 'motion',
+        name: '动作检测',
+        icon: '📱',
+        description: '头部动作和设备运动'
+      }
+    ],
+    
+    conflictStrategy: 'priority',
+    conflictWindow: 1000,
+    confirmationDelay: 200,
+    debugMode: false,
+    testResult: '',
+    
+    draggedIndex: -1
+  },
+
+  onInit() {
+    this.loadSettings()
+  },
+
+  goBack() {
+    router.back()
+  },
+
+  startDrag(index) {
+    this.draggedIndex = index
+  },
+
+  allowDrop(event) {
+    event.preventDefault()
+  },
+
+  dropItem(targetIndex) {
+    if (this.draggedIndex >= 0 && this.draggedIndex !== targetIndex) {
+      const draggedItem = this.priorityOrder[this.draggedIndex]
+      
+      // 移除拖拽的项目
+      this.priorityOrder.splice(this.draggedIndex, 1)
+      
+      // 插入到新位置
+      this.priorityOrder.splice(targetIndex, 0, draggedItem)
+      
+      console.log('优先级调整:', this.priorityOrder.map(item => item.name))
+    }
+    this.draggedIndex = -1
+  },
+
+  setConflictStrategy(strategy) {
+    this.conflictStrategy = strategy
+    console.log('冲突解决策略设置为:', strategy)
+  },
+
+  setConflictWindow(window) {
+    this.conflictWindow = window
+    console.log('冲突检测窗口设置为:', window + 'ms')
+  },
+
+  setConfirmationDelay(e) {
+    this.confirmationDelay = e.progress
+  },
+
+  toggleDebugMode(e) {
+    this.debugMode = e.checked
+    console.log('调试模式:', e.checked ? '开启' : '关闭')
+  },
+
+  simulateConflict(type) {
+    let result = ''
+    
+    switch (type) {
+      case 'voice_gesture':
+        result = this.resolveConflict(['voice', 'gesture'])
+        break
+      case 'gesture_motion':
+        result = this.resolveConflict(['gesture', 'motion'])
+        break
+      case 'all':
+        result = this.resolveConflict(['voice', 'gesture', 'motion'])
+        break
+    }
+    
+    this.testResult = result
+    
+    // 3秒后清除测试结果
+    setTimeout(() => {
+      this.testResult = ''
+    }, 3000)
+  },
+
+  resolveConflict(inputs) {
+    const strategy = this.conflictStrategy
+    
+    switch (strategy) {
+      case 'priority':
+        // 按优先级顺序找到最高优先级的输入
+        for (let item of this.priorityOrder) {
+          if (inputs.includes(item.id)) {
+            return `优先级模式: 执行${item.name}指令`
+          }
+        }
+        break
+        
+      case 'latest':
+        // 模拟最新输入（这里随机选择一个）
+        const latestInput = inputs[inputs.length - 1]
+        const latestItem = this.priorityOrder.find(item => item.id === latestInput)
+        return `最新输入模式: 执行${latestItem.name}指令`
+        
+      case 'combine':
+        // 组合模式
+        const combinedNames = inputs.map(id => {
+          const item = this.priorityOrder.find(item => item.id === id)
+          return item.name
+        }).join('+')
+        return `组合模式: 执行${combinedNames}复合指令`
+    }
+    
+    return '冲突解决失败'
+  },
+
+  saveSettings() {
+    const settings = {
+      priorityOrder: this.priorityOrder,
+      conflictStrategy: this.conflictStrategy,
+      conflictWindow: this.conflictWindow,
+      confirmationDelay: this.confirmationDelay,
+      debugMode: this.debugMode
+    }
+    
+    // 这里应该保存到本地存储或发送到服务器
+    console.log('保存多模态设置:', settings)
+    
+    // 显示保存成功提示
+    this.showSaveSuccess()
+  },
+
+  showSaveSuccess() {
+    // 简单的成功提示实现
+    console.log('设置保存成功')
+  },
+
+  loadSettings() {
+    // 这里应该从本地存储或服务器加载设置
+    console.log('加载多模态设置')
+  }
+}
+</script>
+
+<style>
+.multimodal-page {
+  width: 100%;
+  height: 100%;
+  background-color: #000000;
+  color: #ffffff;
+  padding: 20px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 30px;
+}
+
+.back-btn {
+  width: 40px;
+  height: 40px;
+  justify-content: center;
+  align-items: center;
+  margin-right: 10px;
+}
+
+.back-icon {
+  font-size: 24px;
+  color: #ffffff;
+}
+
+.title {
+  font-size: 20px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.status-overview {
+  margin-bottom: 30px;
+}
+
+.status-card {
+  background-color: #1a1a1a;
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.status-title {
+  font-size: 16px;
+  color: #ffffff;
+  margin-bottom: 15px;
+}
+
+.active-inputs {
+  display: flex;
+  justify-content: space-around;
+}
+
+.input-indicator {
+  flex-direction: column;
+  align-items: center;
+  padding: 10px;
+  border-radius: 8px;
+  background-color: #333333;
+}
+
+.input-indicator.active {
+  background-color: #38a169;
+}
+
+.input-icon {
+  font-size: 20px;
+  margin-bottom: 5px;
+}
+
+.input-label {
+  font-size: 12px;
+  color: #ffffff;
+}
+
+.priority-section, .conflict-section, .advanced-section, .test-section {
+  margin-bottom: 30px;
+}
+
+.section-header {
+  margin-bottom: 15px;
+}
+
+.section-title {
+  font-size: 16px;
+  font-weight: bold;
+  color: #ffffff;
+  margin-bottom: 5px;
+}
+
+.section-desc {
+  font-size: 12px;
+  color: #888888;
+}
+
+.priority-list {
+  background-color: #1a1a1a;
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.priority-item {
+  display: flex;
+  align-items: center;
+  padding: 15px;
+  background-color: #333333;
+  border-radius: 8px;
+  margin-bottom: 10px;
+}
+
+.priority-number {
+  width: 30px;
+  height: 30px;
+  background-color: #38a169;
+  border-radius: 15px;
+  justify-content: center;
+  align-items: center;
+  margin-right: 15px;
+}
+
+.number-text {
+  font-size: 14px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.priority-content {
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.priority-icon {
+  font-size: 18px;
+  margin-right: 10px;
+}
+
+.priority-info {
+  flex-direction: column;
+}
+
+.priority-name {
+  font-size: 14px;
+  color: #ffffff;
+  margin-bottom: 3px;
+}
+
+.priority-desc {
+  font-size: 12px;
+  color: #888888;
+}
+
+.drag-handle {
+  width: 30px;
+  height: 30px;
+  justify-content: center;
+  align-items: center;
+}
+
+.handle-icon {
+  font-size: 16px;
+  color: #888888;
+}
+
+.strategy-options {
+  background-color: #1a1a1a;
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.strategy-item {
+  display: flex;
+  align-items: center;
+  padding: 15px;
+  background-color: #333333;
+  border-radius: 8px;
+  margin-bottom: 10px;
+  border: 2px solid transparent;
+}
+
+.strategy-item.selected {
+  border-color: #38a169;
+  background-color: #2d5a3d;
+}
+
+.strategy-icon {
+  width: 40px;
+  height: 40px;
+  justify-content: center;
+  align-items: center;
+  margin-right: 15px;
+}
+
+.icon-text {
+  font-size: 20px;
+}
+
+.strategy-content {
+  flex: 1;
+  flex-direction: column;
+}
+
+.strategy-name {
+  font-size: 14px;
+  color: #ffffff;
+  margin-bottom: 3px;
+}
+
+.strategy-desc {
+  font-size: 12px;
+  color: #888888;
+}
+
+.advanced-options {
+  background-color: #1a1a1a;
+  border-radius: 8px;
+  padding: 15px;
+}
+
+.option-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.option-label {
+  font-size: 14px;
+  color: #ffffff;
+}
+
+.time-selector {
+  display: flex;
+  gap: 8px;
+}
+
+.time-btn {
+  padding: 8px 12px;
+  background-color: #333333;
+  border-radius: 6px;
+  border: 1px solid #555555;
+}
+
+.time-btn.active {
+  background-color: #38a169;
+  border-color: #38a169;
+}
+
+.time-text {
+  font-size: 12px;
+  color: #ffffff;
+}
+
+.delay-slider {
+  width: 120px;
+  height: 20px;
+}
+
+.delay-value {
+  font-size: 12px;
+  color: #ffffff;
+  margin-left: 10px;
+}
+
+.debug-switch {
+  width: 50px;
+  height: 30px;
+}
+
+.test-buttons {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.test-btn {
+  flex: 1;
+  height: 40px;
+  background-color: #dd6b20;
+  border-radius: 8px;
+  justify-content: center;
+  align-items: center;
+}
+
+.test-text {
+  font-size: 12px;
+  color: #ffffff;
+}
+
+.test-result {
+  background-color: #1a1a1a;
+  border-radius: 8px;
+  padding: 15px;
+}
+
+.result-title {
+  font-size: 14px;
+  color: #ffffff;
+  margin-bottom: 5px;
+}
+
+.result-text {
+  font-size: 12px;
+  color: #38a169;
+}
+
+.save-section {
+  margin-top: 30px;
+}
+
+.save-btn {
+  width: 100%;
+  height: 50px;
+  background-color: #38a169;
+  border-radius: 8px;
+  justify-content: center;
+  align-items: center;
+}
+
+.save-text {
+  font-size: 16px;
+  font-weight: bold;
+  color: #ffffff;
+}
+</style>

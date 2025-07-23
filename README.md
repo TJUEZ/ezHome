@@ -1,166 +1,347 @@
-# STM32 家电模拟器 (stm32_simulator)
+# 智能家居系统
 
-一个基于 React + TypeScript + Vite 的 STM32 家电控制模拟器，提供可视化的家庭平面图编辑和 STM32 硬件仿真功能。
+一个完整的智能家居控制系统，包含STM32模拟器、云平台和手环应用。
 
-## 功能特色
+## 快速启动
 
-### 🏠 家庭平面图编辑器
-- **可视化房间设计**：拖拽创建房间，实时预览房间大小和位置
-- **智能设备管理**：支持添加灯光、空调、风扇、电视等家电设备
-- **直观操作界面**：点击添加设备，拖拽调整位置
-- **房间管理**：支持房间的编辑、删除和重命名
-
-### 🔧 STM32 硬件仿真面板
-- **真实硬件模拟**：仿照 Wokwi 风格，提供实体化的 STM32 开发板
-- **丰富的电子元件**：
-  - 真实 LED（带发光效果和引脚）
-  - 继电器模块（带状态指示）
-  - DHT 传感器（温湿度传感器）
-  - 7段数码管显示器
-- **面包板连接**：所有元件都安装在仿真面包板上
-- **杜邦线连接**：弯曲的连接线，模拟真实的杜邦线连接
-- **实时状态监控**：设备状态变化时，硬件组件会实时响应
-
-### ⚡ 实时映射与控制
-- **双向同步**：家电状态与 STM32 硬件组件实时同步
-- **仿真控制**：启动/停止仿真，观察设备状态变化
-- **代码生成**：自动生成对应的 STM32 控制代码
-- **一键下载**：生成的代码可直接下载使用
-
-### 📱 多功能标签页
-- **主界面**：家庭平面图编辑和硬件仿真的分屏显示
-- **设备库**：丰富的家电设备选择
-- **代码生成**：查看和下载生成的 STM32 代码
-- **布局管理**：保存和加载不同的家庭布局方案
-
-## 技术栈
-
-- **前端框架**：React 18 + TypeScript
-- **构建工具**：Vite
-- **样式框架**：Tailwind CSS
-- **状态管理**：Zustand
-- **路由管理**：React Router
-- **图标库**：Lucide React
-- **通知组件**：Sonner
-
-## 快速开始
-
-### 环境要求
-
-- Node.js >= 16.0.0
-- npm 或 pnpm
-
-### 安装依赖
-
-```bash
-# 使用 npm
-npm install
-
-# 或使用 pnpm（推荐）
-pnpm install
+### 一键启动所有服务
+```powershell
+.\scripts\start-all-services.ps1
 ```
 
-### 启动开发服务器
+**注意：** 手环应用默认使用 Redmi Watch (redmi_watch) 设备启动
+
+### 分别启动
+
+**STM32模拟器**
+```bash
+cd stm32TOappliance_simulator
+npm install
+npm run dev
+```
+访问: http://localhost:5173
+
+**云平台**
+```bash
+cd cloud-platform
+pip install -r requirements.txt
+python app.py
+```
+访问: http://localhost:5001
+
+**手环应用**
+根据目标设备选择对应命令：
+```bash
+cd wearable-app
+npm install
+# Redmi Watch
+npm run preview:vela
+# Xiaomi Band
+npm run preview:band
+# Xiaomi Band Pro
+npm run preview:band-pro
+# Xiaomi Sound Mini
+npm run preview:sound
+```
+
+## 注意事项
+
+- 确保已安装 Node.js (推荐 v20+) 和 Python (推荐 v3.8+)
+- STM32模拟器现在有独立的配置文件，可以正常预览
+- 手环应用需要选择设备来启动模拟器
+- 所有服务启动后可通过对应端口访问
+
+## 环境要求
+
+- Node.js 16+ 和 npm
+- Python 3.8+
+- Vela JS SDK
+
+## 快速安装
 
 ```bash
-# 使用 npm
-npm run dev
+git clone https://github.com/yourusername/smart-home-realtime-sync.git
+cd smart-home-realtime-sync
+npm run install:all
+cd cloud-platform && pip install -r requirements.txt && cd ..
+```
 
-# 或使用 pnpm
-pnpm dev
+## 启动应用程序
+
+### 🚀 一键启动所有服务
+
+使用我们提供的启动脚本，可以同时启动所有三个模块：
+
+```bash
+npm run start:all
+```
+
+**脚本功能：**
+- ✅ 自动检查Node.js和Python环境
+- ✅ 自动安装缺失的依赖包
+- ✅ 同时启动STM32模拟器、云平台和可穿戴应用
+- ✅ 实时显示启动状态和访问地址
+- ✅ 支持一键停止所有服务
+
+**使用说明：**
+1. 运行命令后会自动打开PowerShell窗口
+2. 脚本会依次启动三个服务
+3. 启动完成后显示访问地址
+4. 按任意键可停止所有服务
+
+**访问地址：**
+- STM32模拟器：http://localhost:5173/ (或其他可用端口)
+- 云平台：http://localhost:5001/
+- 可穿戴应用：Vela JS模拟器环境
+
+或者直接运行PowerShell脚本：
+
+```powershell
+.\scripts\start-all-services.ps1
+```
+
+### 📱 单独启动各个模块
+
+#### 1. STM32模拟器
+```bash
+npm run start:stm32
+```
+- **访问地址**：http://localhost:5173/ （如果端口被占用会自动使用其他端口）
+- **状态验证**：✅ 已验证可正常启动
+- **功能**：提供STM32硬件模拟界面，支持MQTT通信
+
+#### 2. 云平台
+```bash
+npm run start:cloud
+```
+- **访问地址**：http://localhost:5001/
+- **状态验证**：✅ 已验证可正常启动
+- **功能**：MQTT通信中介，设备连接状态监控
+- **注意**：首次启动时MQTT连接可能失败，这是正常现象
+
+#### 3. 可穿戴应用
+```bash
+cd wearable-app
+npm run preview:vela
+```
+- **运行环境**：Vela JS模拟器
+- **状态验证**：✅ 已验证可正常启动
+- **功能**：手环应用模拟，支持设备选择（redmi_watch/xiaomi_band等）
+- **操作**：启动后使用方向键选择设备，按Enter确认
+- **注意**：必须在wearable-app目录下运行preview:vela命令
+
+### 📋 详细启动说明
+
+#### STM32模拟器
+
+**方法一：从模块目录启动**
+```bash
+cd stm32TOappliance_simulator
+npm install  # 首次运行需要安装依赖
+npm run dev
+```
+
+**方法二：从根目录启动**
+```bash
+npm run start:stm32
+```
+
+✅ **启动成功后访问**: http://localhost:5173/
+
+**功能特点**：
+- React + Vite + TypeScript 技术栈
+- 智能家居设备模拟界面
+- 支持MQTT通信
+- 实时设备状态监控
+
+#### 2. 云平台
+
+**方法一：从模块目录启动**
+```bash
+cd cloud-platform
+pip install -r requirements.txt  # 首次运行需要安装依赖
+python app.py
+```
+
+**方法二：使用start.py启动**
+```bash
+cd cloud-platform
+python start.py
+```
+
+**方法三：从根目录启动**
+```bash
+npm run start:cloud
+```
+
+✅ **启动成功后访问**: http://localhost:5001/
+
+**重构后的云平台特点**：
+- 专注于MQTT通信中介功能
+- 简化的文件结构，提高维护性
+- 稳定的Flask Web服务
+- 实时显示设备连接状态和通信日志
+- WebSocket实时通信支持
+
+#### 3. 可穿戴应用
+
+**正确启动方式（必须在wearable-app目录下）：**
+```bash
+cd wearable-app
+npm install  # 首次运行需要安装依赖
+npm run preview:vela
+```
+
+**注意**：手环应用只能通过在wearable-app目录下运行"npm run preview:vela"来启动，其他方式无效。
+
+✅ **启动成功后**: 应用将在Vela JS环境中运行
+
+**功能特点**：
+- Vela JS框架开发
+- 支持小米手环等可穿戴设备
+- 与云平台HTTP API通信
+- 实时数据同步
+
+## 🔧 开发工具
+
+### 项目清理
+
+清理不必要的文件并优化项目结构：
+
+```bash
+npm run clean
+```
+
+### 生产环境构建
+
+```bash
+npm run build
 ```
 
 ### 代码检查
 
 ```bash
-# 运行 TypeScript 类型检查
-npm run check
-# 或
-pnpm check
+npm run check  # TypeScript类型检查
+npm run lint   # ESLint代码规范检查
 ```
 
-### 构建生产版本
+## 🏗️ 通信架构
 
-```bash
-# 构建项目
-npm run build
-# 或
-pnpm build
-
-# 预览构建结果
-npm run preview
-# 或
-pnpm preview
-```
-
-## 使用说明
-
-### 1. 创建家庭布局
-
-1. 点击左侧工具栏的「添加房间」按钮
-2. 在画布上拖拽创建房间（会显示实时预览）
-3. 选择设备类型，点击房间内部添加家电设备
-4. 可以拖拽设备调整位置
-
-### 2. 硬件仿真
-
-1. 添加设备后，右侧硬件面板会自动生成对应的电子元件
-2. 点击「启动仿真」开始模拟
-3. 点击左侧的家电设备，观察右侧硬件组件的状态变化
-4. 连接线会显示信号传输状态
-
-### 3. 代码生成
-
-1. 切换到「代码生成」标签页
-2. 查看自动生成的 STM32 控制代码
-3. 点击「下载代码」获取完整的项目文件
-
-### 4. 布局管理
-
-1. 在「布局管理」标签页可以保存当前布局
-2. 支持加载之前保存的布局方案
-3. 可以管理多个不同的家庭布局
-
-## 项目结构
+系统使用MQTT进行设备通信，WebSocket进行实时更新：
 
 ```
-src/
-├── components/          # React 组件
-│   ├── HomeLayoutEditor.tsx    # 家庭平面图编辑器
-│   ├── STM32HardwarePanel.tsx  # STM32 硬件仿真面板
-│   ├── STM32Simulator.tsx      # 主模拟器组件
-│   ├── DeviceLibrary.tsx       # 设备库组件
-│   ├── CodeGenerator.tsx       # 代码生成器
-│   └── LayoutManager.tsx       # 布局管理器
-├── pages/               # 页面组件
-│   └── Home.tsx        # 首页
-├── hooks/               # 自定义 Hooks
-├── utils/               # 工具函数
-├── types/               # TypeScript 类型定义
-└── App.tsx             # 应用入口
+STM32模拟器 ←→ 云平台 ←→ 可穿戴应用
+    ↓           ↓         ↓
+   MQTT      WebSocket   HTTP API
 ```
 
-## 开发说明
+- **STM32模拟器 → 云平台**: MQTT协议
+- **云平台 → 可穿戴应用**: HTTP API
+- **可穿戴应用 → 云平台**: HTTP API
+- **云平台 → STM32模拟器**: MQTT协议
+- **实时更新**: WebSocket
 
-### 添加新的设备类型
+## 🛠️ 故障排除
 
-1. 在 `types/` 中定义设备接口
-2. 在 `HomeLayoutEditor.tsx` 中添加设备图标和类型映射
-3. 在 `STM32HardwarePanel.tsx` 中添加对应的硬件组件渲染逻辑
-4. 更新代码生成器以支持新设备
+### STM32模拟器启动问题
 
-### 自定义硬件组件
+如果STM32模拟器无法启动，请按以下步骤检查：
 
-硬件组件的渲染逻辑在 `STM32HardwarePanel.tsx` 中，可以通过修改组件样式和动画来自定义外观。
+1. **确保依赖已安装**：
+   ```bash
+   cd stm32TOappliance_simulator
+   npm install
+   ```
 
-## 许可证
+2. **检查Node.js版本**：
+   - 需要Node.js 16+版本
+   - 运行 `node --version` 检查版本
 
-MIT License
+3. **清理缓存**（如果遇到缓存问题）：
+   ```bash
+   cd stm32TOappliance_simulator
+   rm -rf node_modules package-lock.json
+   npm install
+   ```
 
-## 贡献
+4. **启动开发服务器**：
+   ```bash
+   npm run dev
+   ```
 
-欢迎提交 Issue 和 Pull Request！
+### 云平台启动问题
+
+如果云平台无法启动，请按以下步骤检查：
+
+1. **确保Python环境可用**：
+   ```bash
+   python --version
+   ```
+   需要Python 3.8+版本
+
+2. **安装Python依赖**：
+   ```bash
+   cd cloud-platform
+   pip install -r requirements.txt
+   ```
+
+3. **检查依赖版本冲突**：
+   如果遇到版本冲突，可以尝试：
+   ```bash
+   pip install --upgrade pip
+   pip install -r requirements.txt --force-reinstall
+   ```
+
+4. **启动Flask应用**：
+   ```bash
+   python app.py
+   ```
+
+5. **常见错误解决**：
+   - **端口5001被占用**：修改 `config/development.json` 中的端口配置
+   - **配置文件找不到**：确保在cloud-platform目录下运行
+   - **模块导入错误**：检查Python路径和依赖安装
+
+### 可穿戴应用启动问题
+
+1. **确保Vela JS SDK已安装**：
+   ```bash
+   cd wearable-app
+   npm install
+   ```
+
+2. **检查设备配置**：
+   - 默认使用红米手表设备配置
+   - 可以通过 `npm run preview:band` 切换到小米手环
+
+3. **启动预览服务**：
+   ```bash
+   npm run preview:vela
+   ```
+
+### 其他常见问题
+
+- **端口冲突**：如果5173端口被占用，Vite会自动选择其他可用端口
+- **TypeScript错误**：运行 `npm run check` 检查类型错误
+- **ESLint错误**：运行 `npm run lint` 检查代码规范
+- **权限问题**：在Windows上可能需要以管理员身份运行PowerShell脚本
+
+## 📋 服务状态检查
+
+启动所有服务后，可以通过以下地址检查服务状态：
+
+| 服务 | 地址 | 状态检查 |
+|------|------|----------|
+| STM32模拟器 | http://localhost:5173/ | 查看React应用界面 |
+| 云平台 | http://localhost:5001/ | 查看设备管理界面 |
+| 可穿戴应用 | Vela JS环境 | 检查控制台输出 |
+
+## 📄 许可证
+
+[MIT License](LICENSE)
 
 ---
 
-**注意**：本项目仅用于教育和演示目的，生成的代码需要根据实际硬件进行调整。
+**开发团队**: 智能家居实时同步系统  
+**版本**: 1.0.0  
+**最后更新**: 2025年1月

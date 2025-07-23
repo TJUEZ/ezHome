@@ -1,0 +1,7 @@
+originType=undefined
+toolkit=2.0.3
+timeStamp=2025-07-23T12:20:25.921Z
+node=v20.10.0
+platform=win32
+arch=x64
+component=true

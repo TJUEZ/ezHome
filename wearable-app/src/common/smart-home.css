@@ -1,0 +1,288 @@
+/* 智能家居应用通用样式 - 参考test-vela设计规范 */
+
+/* 基础页面样式 */
+.page {
+  padding: 60px;
+  flex-direction: column;
+  background-color: #000000;
+  width: 100%;
+  height: 100%;
+}
+
+/* 通用文本样式 */
+text {
+  font-size: 26px;
+  color: #ffffff;
+}
+
+/* 标题样式 */
+.h1 {
+  font-weight: bold;
+  font-size: 36px;
+  color: #ffffff;
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.h2 {
+  font-weight: bold;
+  font-size: 30px;
+  color: #ffffff;
+  margin-bottom: 15px;
+}
+
+.h3 {
+  font-weight: bold;
+  font-size: 28px;
+  color: #ffffff;
+  margin-bottom: 12px;
+}
+
+/* 按钮样式 */
+.btn {
+  height: 60px;
+  width: 360px;
+  text-align: center;
+  border-radius: 25px;
+  margin-bottom: 30px;
+  color: #ffffff;
+  font-size: 30px;
+  background-color: #0faeff;
+  border: none;
+  padding: 15px 30px;
+}
+
+.btn-primary {
+  background-color: #0066cc;
+  border: 2px solid #0066cc;
+}
+
+.btn-secondary {
+  background-color: #333333;
+  border: 2px solid #666666;
+}
+
+.btn-success {
+  background-color: #00aa00;
+  border: 2px solid #00aa00;
+}
+
+.btn-warning {
+  background-color: #ffaa00;
+  border: 2px solid #ffaa00;
+}
+
+.btn-danger {
+  background-color: #cc0000;
+  border: 2px solid #cc0000;
+}
+
+.btn-active {
+  background-color: #0066cc;
+  border-color: #0066cc;
+}
+
+.btn-inactive {
+  background-color: transparent;
+  border: 2px solid #333333;
+}
+
+/* 卡片样式 */
+.card {
+  background-color: #111111;
+  border-radius: 15px;
+  padding: 25px;
+  margin-bottom: 20px;
+  border: 2px solid #333333;
+}
+
+.card-header {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 15px;
+}
+
+.card-body {
+  flex-direction: column;
+}
+
+.card-footer {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 15px;
+}
+
+/* 状态指示器 */
+.status-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+
+.status-connected {
+  background-color: #00ff00;
+}
+
+.status-disconnected {
+  background-color: #ff0000;
+}
+
+.status-local {
+  background-color: #ffaa00;
+}
+
+.status-connecting {
+  background-color: #666666;
+}
+
+/* 图标样式 */
+.icon-sm {
+  font-size: 24px;
+}
+
+.icon-md {
+  font-size: 32px;
+}
+
+.icon-lg {
+  font-size: 40px;
+}
+
+.icon-xl {
+  font-size: 48px;
+}
+
+/* 间距工具类 */
+.mb-10 { margin-bottom: 10px; }
+.mb-15 { margin-bottom: 15px; }
+.mb-20 { margin-bottom: 20px; }
+.mb-30 { margin-bottom: 30px; }
+.mb-40 { margin-bottom: 40px; }
+
+.mt-10 { margin-top: 10px; }
+.mt-15 { margin-top: 15px; }
+.mt-20 { margin-top: 20px; }
+.mt-30 { margin-top: 30px; }
+.mt-40 { margin-top: 40px; }
+
+.p-10 { padding: 10px; }
+.p-15 { padding: 15px; }
+.p-20 { padding: 20px; }
+.p-25 { padding: 25px; }
+.p-30 { padding: 30px; }
+
+/* 布局工具类 */
+.flex-row {
+  flex-direction: row;
+}
+
+.flex-column {
+  flex-direction: column;
+}
+
+.justify-center {
+  justify-content: center;
+}
+
+.justify-between {
+  justify-content: space-between;
+}
+
+.justify-around {
+  justify-content: space-around;
+}
+
+.align-center {
+  align-items: center;
+}
+
+.align-start {
+  align-items: flex-start;
+}
+
+.align-end {
+  align-items: flex-end;
+}
+
+.text-center {
+  text-align: center;
+}
+
+.text-left {
+  text-align: left;
+}
+
+.text-right {
+  text-align: right;
+}
+
+/* 颜色工具类 */
+.text-primary { color: #0066cc; }
+.text-secondary { color: #666666; }
+.text-success { color: #00aa00; }
+.text-warning { color: #ffaa00; }
+.text-danger { color: #cc0000; }
+.text-light { color: #cccccc; }
+.text-white { color: #ffffff; }
+
+.bg-primary { background-color: #0066cc; }
+.bg-secondary { background-color: #333333; }
+.bg-success { background-color: #00aa00; }
+.bg-warning { background-color: #ffaa00; }
+.bg-danger { background-color: #cc0000; }
+.bg-dark { background-color: #111111; }
+.bg-black { background-color: #000000; }
+
+/* 边框工具类 */
+.border { border: 1px solid #333333; }
+.border-2 { border: 2px solid #333333; }
+.border-primary { border-color: #0066cc; }
+.border-secondary { border-color: #666666; }
+.border-success { border-color: #00aa00; }
+.border-warning { border-color: #ffaa00; }
+.border-danger { border-color: #cc0000; }
+
+.rounded { border-radius: 8px; }
+.rounded-lg { border-radius: 15px; }
+.rounded-xl { border-radius: 25px; }
+.rounded-full { border-radius: 50%; }
+
+/* 阴影效果 - 移除以兼容Vela */
+.shadow {
+  /* box-shadow removed for Vela compatibility */
+}
+
+.shadow-lg {
+  /* box-shadow removed for Vela compatibility */
+}
+
+/* 动画效果 - 移除以兼容Vela */
+.fade-in {
+  /* animation removed for Vela compatibility */
+}
+
+.scale-in {
+  /* animation removed for Vela compatibility */
+}
+
+/* 响应式字体大小 */
+.text-xs { font-size: 20px; }
+.text-sm { font-size: 24px; }
+.text-base { font-size: 26px; }
+.text-lg { font-size: 28px; }
+.text-xl { font-size: 30px; }
+.text-2xl { font-size: 32px; }
+.text-3xl { font-size: 36px; }
+.text-4xl { font-size: 40px; }
+
+/* 特殊效果 - 移除以兼容Vela */
+.glow {
+  /* box-shadow removed for Vela compatibility */
+}
+
+.pulse {
+  /* animation removed for Vela compatibility */
+}

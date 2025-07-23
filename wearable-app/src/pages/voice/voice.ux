@@ -1,0 +1,870 @@
+<template>
+  <div class="voice-page">
+    <!-- 标题栏 -->
+    <div class="header">
+      <div class="back-btn" onclick="goBack">
+        <text class="back-icon">‹</text>
+      </div>
+      <text class="title">语音控制</text>
+      <div class="settings-btn" onclick="showSettings">
+        <text class="settings-icon">⚙</text>
+      </div>
+    </div>
+
+    <!-- 语音状态显示 -->
+    <div class="voice-status">
+      <div class="status-circle {{ isListening ? 'listening' : '' }}">
+        <div class="mic-icon {{ isListening ? 'active' : '' }}">
+          <text class="mic-text">🎤</text>
+        </div>
+        <div class="pulse-ring {{ isListening ? 'pulse' : '' }}"></div>
+      </div>
+      
+      <text class="status-text">{{ statusText }}</text>
+      <text class="instruction-text">{{ instructionText }}</text>
+    </div>
+
+    <!-- 语音识别结果 -->
+    <div class="recognition-result" if="{{ recognitionText }}">
+      <div class="result-header">
+        <text class="result-title">识别结果</text>
+        <text class="confidence">置信度: {{ confidence }}%</text>
+      </div>
+      <div class="result-content">
+        <text class="result-text">{{ recognitionText }}</text>
+      </div>
+    </div>
+
+    <!-- 控制按钮 -->
+    <div class="control-buttons">
+      <div class="main-control">
+        <div class="control-btn {{ isListening ? 'stop' : 'start' }}" 
+             onclick="toggleListening">
+          <text class="control-text">{{ isListening ? '停止' : '开始' }}</text>
+        </div>
+      </div>
+      
+      <div class="secondary-controls">
+        <div class="small-btn" onclick="clearResult">
+          <text class="small-btn-text">清除</text>
+        </div>
+        <div class="small-btn" onclick="showCommands">
+          <text class="small-btn-text">指令</text>
+        </div>
+      </div>
+    </div>
+
+    <!-- 快捷指令 -->
+    <div class="quick-commands">
+      <div class="commands-header">
+        <text class="commands-title">常用指令</text>
+      </div>
+      
+      <div class="commands-grid">
+        <div class="command-item" for="{{ quickCommands }}" 
+             onclick="executeQuickCommand($item)">
+          <div class="command-icon">
+            <text class="icon-text">{{ $item.icon }}</text>
+          </div>
+          <text class="command-text">{{ $item.text }}</text>
+        </div>
+      </div>
+    </div>
+
+    <!-- 历史记录 -->
+    <div class="history-section" if="{{ showHistory }}">
+      <div class="history-header">
+        <text class="history-title">识别历史</text>
+        <div class="clear-history-btn" onclick="clearHistory">
+          <text class="clear-text">清空</text>
+        </div>
+      </div>
+      
+      <div class="history-list">
+        <div class="history-item" for="{{ voiceHistory }}">
+          <div class="history-time">
+            <text class="time-text">{{ $item.time }}</text>
+          </div>
+          <div class="history-content">
+            <text class="history-text">{{ $item.text }}</text>
+            <text class="history-action">{{ $item.action }}</text>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 设置弹窗 -->
+    <div class="settings-modal" if="{{ showSettingsModal }}">
+      <div class="modal-content">
+        <div class="modal-header">
+          <text class="modal-title">语音设置</text>
+          <div class="close-btn" onclick="hideSettings">
+            <text class="close-text">×</text>
+          </div>
+        </div>
+        
+        <div class="settings-content">
+          <div class="setting-item">
+            <text class="setting-label">语音唤醒</text>
+            <switch class="setting-switch" checked="{{ wakeWordEnabled }}" 
+                    onchange="toggleWakeWord"></switch>
+          </div>
+          
+          <div class="setting-item">
+            <text class="setting-label">连续识别</text>
+            <switch class="setting-switch" checked="{{ continuousMode }}" 
+                    onchange="toggleContinuous"></switch>
+          </div>
+          
+          <div class="setting-item">
+            <text class="setting-label">噪音过滤</text>
+            <switch class="setting-switch" checked="{{ noiseFilter }}" 
+                    onchange="toggleNoiseFilter"></switch>
+          </div>
+          
+          <div class="setting-item">
+            <text class="setting-label">识别语言</text>
+            <div class="language-selector">
+              <div class="lang-btn {{ language === 'zh' ? 'active' : '' }}" 
+                   onclick="setLanguage('zh')">
+                <text class="lang-text">中文</text>
+              </div>
+              <div class="lang-btn {{ language === 'en' ? 'active' : '' }}" 
+                   onclick="setLanguage('en')">
+                <text class="lang-text">English</text>
+              </div>
+            </div>
+          </div>
+          
+          <div class="setting-item">
+            <text class="setting-label">灵敏度</text>
+            <slider class="sensitivity-slider" min="1" max="10" value="{{ sensitivity }}"
+                    onchange="setSensitivity"></slider>
+            <text class="sensitivity-value">{{ sensitivity }}</text>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 指令帮助弹窗 -->
+    <div class="commands-modal" if="{{ showCommandsModal }}">
+      <div class="modal-content">
+        <div class="modal-header">
+          <text class="modal-title">语音指令</text>
+          <div class="close-btn" onclick="hideCommands">
+            <text class="close-text">×</text>
+          </div>
+        </div>
+        
+        <div class="commands-content">
+          <div class="command-category" for="{{ commandCategories }}">
+            <text class="category-title">{{ $item.category }}</text>
+            <div class="category-commands">
+              <div class="command-example" for="{{ $item.commands }}">
+                <text class="example-text">"{{ $item }}"</text>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from "@system.router"
+import vibrator from "@system.vibrator"
+
+export default {
+  private: {
+    isListening: false,
+    statusText: '点击开始语音识别',
+    instructionText: '说出您的指令',
+    recognitionText: '',
+    confidence: 0,
+    
+    showHistory: false,
+    showSettingsModal: false,
+    showCommandsModal: false,
+    
+    // 设置项
+    wakeWordEnabled: true,
+    continuousMode: false,
+    noiseFilter: true,
+    language: 'zh',
+    sensitivity: 5,
+    
+    // 快捷指令
+    quickCommands: [
+      { icon: '💡', text: '开灯', command: 'turn_on_light' },
+      { icon: '🌡️', text: '调温度', command: 'set_temperature' },
+      { icon: '🎵', text: '播放音乐', command: 'play_music' },
+      { icon: '🔒', text: '锁门', command: 'lock_door' },
+      { icon: '📺', text: '开电视', command: 'turn_on_tv' },
+      { icon: '🌙', text: '睡眠模式', command: 'sleep_mode' }
+    ],
+    
+    // 语音历史
+    voiceHistory: [],
+    
+    // 指令分类
+    commandCategories: [
+      {
+        category: '灯光控制',
+        commands: ['打开客厅灯', '关闭卧室灯', '调亮一点', '调暗一点']
+      },
+      {
+        category: '空调控制', 
+        commands: ['打开空调', '关闭空调', '调到26度', '制冷模式']
+      },
+      {
+        category: '窗帘控制',
+        commands: ['打开窗帘', '关闭窗帘', '窗帘开一半']
+      },
+      {
+        category: '场景模式',
+        commands: ['回家模式', '离家模式', '睡眠模式', '观影模式']
+      }
+    ],
+    
+    // 语音识别相关
+    speechRecognizer: null,
+    recognitionTimer: null
+  },
+
+  onInit() {
+    this.initSpeechRecognition()
+    this.loadSettings()
+  },
+
+  onDestroy() {
+    this.stopListening()
+  },
+
+  goBack() {
+    router.back()
+  },
+
+  initSpeechRecognition() {
+    // 语音识别功能暂不可用，使用模拟模式
+    console.log('语音识别功能暂不可用，使用模拟模式')
+    this.speechRecognizer = null
+  },
+
+  toggleListening() {
+    if (this.isListening) {
+      this.stopListening()
+    } else {
+      this.startListening()
+    }
+  },
+
+  startListening() {
+    try {
+      this.isListening = true
+      this.statusText = '正在监听...'
+      this.instructionText = '请说出您的指令'
+      this.recognitionText = ''
+      
+      // 震动反馈
+      vibrator.vibrate({ mode: 'short' })
+      
+      // 开始语音识别
+      if (this.speechRecognizer) {
+        this.speechRecognizer.start()
+      } else {
+        // 模拟语音识别
+        this.simulateRecognition()
+      }
+      
+      // 设置超时
+      this.recognitionTimer = setTimeout(() => {
+        this.stopListening()
+      }, 10000) // 10秒超时
+      
+    } catch (error) {
+      console.log('开始语音识别失败:', error)
+      this.stopListening()
+    }
+  },
+
+  stopListening() {
+    this.isListening = false
+    this.statusText = '点击开始语音识别'
+    this.instructionText = '说出您的指令'
+    
+    if (this.speechRecognizer) {
+      this.speechRecognizer.stop()
+    }
+    
+    if (this.recognitionTimer) {
+      clearTimeout(this.recognitionTimer)
+      this.recognitionTimer = null
+    }
+  },
+
+  onSpeechResult(event) {
+    const result = event.results[event.resultIndex]
+    const transcript = result[0].transcript
+    const confidence = Math.round(result[0].confidence * 100)
+    
+    this.recognitionText = transcript
+    this.confidence = confidence
+    
+    if (result.isFinal) {
+      this.processVoiceCommand(transcript)
+      this.addToHistory(transcript)
+    }
+  },
+
+  onSpeechError(event) {
+    console.log('语音识别错误:', event.error)
+    this.statusText = '识别失败，请重试'
+    this.stopListening()
+  },
+
+  onSpeechEnd() {
+    this.stopListening()
+  },
+
+  simulateRecognition() {
+    // 模拟语音识别过程
+    const mockCommands = [
+      '打开客厅灯',
+      '关闭空调',
+      '调到25度',
+      '打开窗帘',
+      '睡眠模式'
+    ]
+    
+    setTimeout(() => {
+      if (this.isListening) {
+        const randomCommand = mockCommands[Math.floor(Math.random() * mockCommands.length)]
+        this.recognitionText = randomCommand
+        this.confidence = Math.floor(Math.random() * 20) + 80 // 80-100%
+        
+        this.processVoiceCommand(randomCommand)
+        this.addToHistory(randomCommand)
+        this.stopListening()
+      }
+    }, 2000)
+  },
+
+  processVoiceCommand(command) {
+    // 处理语音指令
+    console.log('处理语音指令:', command)
+    
+    // 这里应该调用设备控制器
+    // deviceController.processVoiceCommand(command)
+    
+    // 震动反馈
+    vibrator.vibrate({ mode: 'short' })
+  },
+
+  executeQuickCommand(command) {
+    this.recognitionText = command.text
+    this.confidence = 100
+    this.processVoiceCommand(command.command)
+    this.addToHistory(command.text)
+    
+    // 震动反馈
+    vibrator.vibrate({ mode: 'short' })
+  },
+
+  addToHistory(text) {
+    const now = new Date()
+    const timeStr = now.getHours().toString().padStart(2, '0') + ':' + 
+                   now.getMinutes().toString().padStart(2, '0')
+    
+    this.voiceHistory.unshift({
+      time: timeStr,
+      text: text,
+      action: '已执行'
+    })
+    
+    // 限制历史记录数量
+    if (this.voiceHistory.length > 20) {
+      this.voiceHistory = this.voiceHistory.slice(0, 20)
+    }
+  },
+
+  clearResult() {
+    this.recognitionText = ''
+    this.confidence = 0
+  },
+
+  clearHistory() {
+    this.voiceHistory = []
+  },
+
+  showSettings() {
+    this.showSettingsModal = true
+  },
+
+  hideSettings() {
+    this.showSettingsModal = false
+    this.saveSettings()
+  },
+
+  showCommands() {
+    this.showCommandsModal = true
+  },
+
+  hideCommands() {
+    this.showCommandsModal = false
+  },
+
+  toggleWakeWord(e) {
+    this.wakeWordEnabled = e.checked
+  },
+
+  toggleContinuous(e) {
+    this.continuousMode = e.checked
+    this.initSpeechRecognition() // 重新初始化
+  },
+
+  toggleNoiseFilter(e) {
+    this.noiseFilter = e.checked
+  },
+
+  setLanguage(lang) {
+    this.language = lang
+    this.initSpeechRecognition() // 重新初始化
+  },
+
+  setSensitivity(e) {
+    this.sensitivity = e.progress
+  },
+
+  saveSettings() {
+    const settings = {
+      wakeWordEnabled: this.wakeWordEnabled,
+      continuousMode: this.continuousMode,
+      noiseFilter: this.noiseFilter,
+      language: this.language,
+      sensitivity: this.sensitivity
+    }
+    
+    console.log('保存语音设置:', settings)
+  },
+
+  loadSettings() {
+    // 从本地存储加载设置
+    console.log('加载语音设置')
+  }
+}
+</script>
+
+<style>
+.voice-page {
+  width: 100%;
+  height: 100%;
+  background-color: #000000;
+  color: #ffffff;
+  padding: 20px;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 30px;
+}
+
+.back-btn, .settings-btn {
+  width: 40px;
+  height: 40px;
+  justify-content: center;
+  align-items: center;
+}
+
+.back-icon, .settings-icon {
+  font-size: 24px;
+  color: #ffffff;
+}
+
+.title {
+  font-size: 20px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.voice-status {
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 40px;
+}
+
+.status-circle {
+  width: 120px;
+  height: 120px;
+  border-radius: 60px;
+  background-color: #1a1a1a;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  margin-bottom: 20px;
+}
+
+.status-circle.listening {
+  background-color: #38a169;
+}
+
+.mic-icon {
+  width: 60px;
+  height: 60px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 30px;
+  background-color: #333333;
+}
+
+.mic-icon.active {
+  background-color: #ffffff;
+}
+
+.mic-text {
+  font-size: 30px;
+}
+
+.pulse-ring {
+  position: absolute;
+  width: 140px;
+  height: 140px;
+  border-radius: 70px;
+  border: 2px solid #38a169;
+  opacity: 0;
+}
+
+/* Animation removed for Vela compatibility */
+
+/* Animation removed for Vela compatibility */
+
+.status-text {
+  font-size: 16px;
+  color: #ffffff;
+  margin-bottom: 5px;
+}
+
+.instruction-text {
+  font-size: 12px;
+  color: #888888;
+}
+
+.recognition-result {
+  background-color: #1a1a1a;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 30px;
+}
+
+.result-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.result-title {
+  font-size: 14px;
+  color: #ffffff;
+}
+
+.confidence {
+  font-size: 12px;
+  color: #38a169;
+}
+
+.result-content {
+  background-color: #333333;
+  border-radius: 8px;
+  padding: 15px;
+}
+
+.result-text {
+  font-size: 16px;
+  color: #ffffff;
+  line-height: 1.4;
+}
+
+.control-buttons {
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 30px;
+}
+
+.main-control {
+  margin-bottom: 15px;
+}
+
+.control-btn {
+  width: 100px;
+  height: 100px;
+  border-radius: 50px;
+  background-color: #38a169;
+  justify-content: center;
+  align-items: center;
+}
+
+.control-btn.stop {
+  background-color: #e53e3e;
+}
+
+.control-text {
+  font-size: 16px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.secondary-controls {
+  display: flex;
+  gap: 20px;
+}
+
+.small-btn {
+  width: 60px;
+  height: 40px;
+  background-color: #333333;
+  border-radius: 8px;
+  justify-content: center;
+  align-items: center;
+}
+
+.small-btn-text {
+  font-size: 12px;
+  color: #ffffff;
+}
+
+.quick-commands {
+  margin-bottom: 30px;
+}
+
+.commands-header {
+  margin-bottom: 15px;
+}
+
+.commands-title {
+  font-size: 16px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.commands-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.command-item {
+  width: 80px;
+  height: 70px;
+  background-color: #1a1a1a;
+  border-radius: 8px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 8px;
+}
+
+.command-icon {
+  margin-bottom: 5px;
+}
+
+.icon-text {
+  font-size: 20px;
+}
+
+.command-text {
+  font-size: 10px;
+  color: #ffffff;
+  text-align: center;
+}
+
+.history-section {
+  background-color: #1a1a1a;
+  border-radius: 12px;
+  padding: 15px;
+}
+
+.history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.history-title {
+  font-size: 14px;
+  color: #ffffff;
+}
+
+.clear-history-btn {
+  padding: 5px 10px;
+  background-color: #e53e3e;
+  border-radius: 4px;
+}
+
+.clear-text {
+  font-size: 10px;
+  color: #ffffff;
+}
+
+.history-list {
+  height: 200px;
+}
+
+.history-item {
+  display: flex;
+  margin-bottom: 10px;
+  padding: 10px;
+  background-color: #333333;
+  border-radius: 6px;
+}
+
+.history-time {
+  width: 50px;
+  margin-right: 10px;
+}
+
+.time-text {
+  font-size: 10px;
+  color: #888888;
+}
+
+.history-content {
+  flex: 1;
+  flex-direction: column;
+}
+
+.history-text {
+  font-size: 12px;
+  color: #ffffff;
+  margin-bottom: 3px;
+}
+
+.history-action {
+  font-size: 10px;
+  color: #38a169;
+}
+
+.settings-modal, .commands-modal {
+  width: 100%;
+  height: 100%;
+  background-color: #cc000000;
+  justify-content: center;
+  align-items: center;
+}
+
+.modal-content {
+  width: 90%;
+  height: 80%;
+  background-color: #1a1a1a;
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.modal-title {
+  font-size: 18px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.close-btn {
+  width: 30px;
+  height: 30px;
+  justify-content: center;
+  align-items: center;
+}
+
+.close-text {
+  font-size: 20px;
+  color: #888888;
+}
+
+.settings-content, .commands-content {
+  height: 400px;
+}
+
+.setting-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.setting-label {
+  font-size: 14px;
+  color: #ffffff;
+}
+
+.setting-switch {
+  width: 50px;
+  height: 30px;
+}
+
+.language-selector {
+  display: flex;
+  gap: 10px;
+}
+
+.lang-btn {
+  padding: 8px 15px;
+  background-color: #333333;
+  border-radius: 6px;
+  border: 1px solid #555555;
+}
+
+.lang-btn.active {
+  background-color: #38a169;
+  border-color: #38a169;
+}
+
+.lang-text {
+  font-size: 12px;
+  color: #ffffff;
+}
+
+.sensitivity-slider {
+  width: 120px;
+  height: 20px;
+  margin-right: 10px;
+}
+
+.sensitivity-value {
+  font-size: 12px;
+  color: #ffffff;
+}
+
+.command-category {
+  margin-bottom: 20px;
+}
+
+.category-title {
+  font-size: 14px;
+  font-weight: bold;
+  color: #38a169;
+  margin-bottom: 10px;
+}
+
+.category-commands {
+  background-color: #333333;
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.command-example {
+  margin-bottom: 5px;
+}
+
+.example-text {
+  font-size: 12px;
+  color: #ffffff;
+}
+</style>

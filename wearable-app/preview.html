@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能家居控制 - 手表预览</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .watch-frame {
+            width: 320px;
+            height: 320px;
+            background: #000;
+            border-radius: 50%;
+            border: 8px solid #333;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .watch-screen {
+            width: 100%;
+            height: 100%;
+            background: #000;
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 主界面样式 */
+        .main-view {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .title-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            background-color: #111111;
+            border-bottom: 1px solid #333333;
+        }
+
+        .app-title {
+            color: #ffffff;
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .current-time {
+            color: #64b5f6;
+            font-size: 14px;
+            font-weight: 300;
+        }
+
+        .device-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0;
+        }
+
+        .device-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 70px;
+            padding: 0 15px;
+            background-color: #000000;
+            border-bottom: 1px solid #222222;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .device-item:hover {
+            background-color: #111111;
+        }
+
+        .device-info {
+            display: flex;
+            align-items: center;
+            flex: 1;
+        }
+
+        .device-icon {
+            width: 35px;
+            height: 35px;
+            margin-right: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            font-size: 18px;
+            background-color: #333333;
+            border: 2px solid #444444;
+        }
+
+        .device-icon-light {
+            background: linear-gradient(135deg, #ffc107, #ff8f00);
+            border-color: #ffc107;
+        }
+
+        .device-icon-ac {
+            background: linear-gradient(135deg, #2196f3, #1976d2);
+            border-color: #2196f3;
+        }
+
+        .device-icon-curtain {
+            background: linear-gradient(135deg, #9c27b0, #7b1fa2);
+            border-color: #9c27b0;
+        }
+
+        .arrow-icon {
+            color: #666;
+            font-size: 12px;
+            margin-left: 8px;
+        }
+
+        .device-details {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            flex: 1;
+        }
+
+        .device-name {
+            font-size: 14px;
+            font-weight: 500;
+            color: #ffffff;
+            margin-bottom: 2px;
+        }
+
+        .device-status {
+            font-size: 11px;
+            color: #888888;
+        }
+
+        .device-controls {
+            display: flex;
+            align-items: center;
+        }
+
+        .status-indicator {
+            font-size: 9px;
+            font-weight: 600;
+            margin-right: 5px;
+            padding: 3px 6px;
+            border-radius: 3px;
+            text-transform: uppercase;
+        }
+
+        .status-on {
+            background: #4caf50;
+            color: #fff;
+        }
+
+        .status-off {
+            background: #666;
+            color: #ccc;
+        }
+
+        .status-open {
+            background: #2196f3;
+            color: #fff;
+        }
+
+        .status-closed {
+            background: #666;
+            color: #ccc;
+        }
+
+        /* 控制模式区域 */
+        .control-mode-section {
+            padding: 15px;
+            background-color: #111111;
+            border-top: 1px solid #333333;
+            border-bottom: 1px solid #333333;
+        }
+
+        .section-title {
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .mode-selector {
+            display: flex;
+            gap: 8px;
+        }
+
+        .mode-option {
+            flex: 1;
+            padding: 8px 12px;
+            text-align: center;
+            background-color: #222222;
+            border: 1px solid #333333;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .mode-option.active {
+            background-color: #64b5f6;
+            border-color: #64b5f6;
+        }
+
+        .mode-text {
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .mode-option.active .mode-text {
+            color: #000000;
+        }
+
+        /* 设备详情界面 */
+        .device-view {
+            width: 100%;
+            height: 100%;
+            display: none;
+            flex-direction: column;
+        }
+
+        .device-view.active {
+            display: flex;
+        }
+
+        .device-header {
+            display: flex;
+            align-items: center;
+            padding: 20px;
+            background-color: #111111;
+            border-bottom: 1px solid #333333;
+        }
+
+        .back-btn {
+            color: #64b5f6;
+            font-size: 14px;
+            cursor: pointer;
+            margin-right: 15px;
+        }
+
+        .device-title {
+            color: #ffffff;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .device-content {
+            flex: 1;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .control-section {
+            background-color: #111111;
+            border-radius: 12px;
+            padding: 15px;
+        }
+
+        .control-title {
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 10px;
+        }
+
+        .toggle-btn {
+            background: #333333;
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            padding: 12px 20px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            width: 100%;
+        }
+
+        .toggle-btn:hover {
+            background: #444444;
+        }
+
+        .toggle-btn.on {
+            background: #4caf50;
+        }
+
+        .slider-container {
+            margin-top: 15px;
+        }
+
+        .slider-label {
+            color: #888888;
+            font-size: 12px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .slider {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #333333;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .slider::-webkit-slider-thumb {
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #64b5f6;
+            cursor: pointer;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* 手动控制面板 */
+        .manual-control-panel {
+            padding: 15px;
+            background-color: #000000;
+        }
+
+        .control-section {
+            margin-bottom: 15px;
+            padding: 12px;
+            background-color: #111111;
+            border-radius: 8px;
+            border: 1px solid #222222;
+        }
+
+        .control-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .control-label {
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        .toggle-switch {
+            width: 40px;
+            height: 20px;
+            background-color: #333333;
+            border-radius: 10px;
+            position: relative;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .toggle-switch.on {
+            background-color: #4caf50;
+        }
+
+        .switch-handle {
+            width: 16px;
+            height: 16px;
+            background-color: #ffffff;
+            border-radius: 50%;
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            transition: transform 0.2s;
+        }
+
+        .toggle-switch.on .switch-handle {
+            transform: translateX(20px);
+        }
+
+        .slider-container {
+            margin-top: 8px;
+        }
+
+        .slider-label {
+            color: #888888;
+            font-size: 11px;
+            margin-bottom: 6px;
+            display: block;
+        }
+
+        .slider-track {
+            width: 100%;
+            height: 4px;
+            background-color: #333333;
+            border-radius: 2px;
+            position: relative;
+            margin-bottom: 8px;
+        }
+
+        .slider-progress {
+            height: 100%;
+            background-color: #64b5f6;
+            border-radius: 2px;
+            transition: width 0.2s;
+        }
+
+        .slider-thumb {
+            width: 12px;
+            height: 12px;
+            background-color: #64b5f6;
+            border-radius: 50%;
+            position: absolute;
+            top: -4px;
+            cursor: pointer;
+            transition: left 0.2s;
+        }
+
+        .slider-buttons {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+        }
+
+        .slider-btn {
+            width: 24px;
+            height: 24px;
+            background-color: #333333;
+            border: 1px solid #444444;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .slider-btn:hover {
+            background-color: #444444;
+        }
+
+        .slider-btn text {
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .mode-selector-mini {
+            display: flex;
+            gap: 4px;
+            margin-top: 8px;
+        }
+
+        .mode-chip-mini {
+            flex: 1;
+            padding: 4px 8px;
+            text-align: center;
+            background-color: #222222;
+            border: 1px solid #333333;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .mode-chip-mini.selected {
+            background-color: #64b5f6;
+            border-color: #64b5f6;
+        }
+
+        .mode-chip-mini text {
+            color: #ffffff;
+            font-size: 10px;
+        }
+
+        .mode-chip-mini.selected text {
+            color: #000000;
+        }
+    </style>
+</head>
+<body>
+    <div class="watch-frame">
+        <div class="watch-screen">
+            <!-- 主界面 -->
+            <div class="main-view" id="mainView">
+                <div class="title-section">
+                    <div class="app-title">智能家居</div>
+                    <div class="current-time" id="currentTime">12:00</div>
+                </div>
+                
+                <div class="device-list">
+                    <div class="device-item" onclick="showDeviceControl('light')">
+                        <div class="device-info">
+                            <div class="device-icon device-icon-light">💡</div>
+                            <div class="device-details">
+                                <div class="device-name">灯光控制</div>
+                                <div class="device-status" id="lightStatusText">已关闭</div>
+                            </div>
+                        </div>
+                        <div class="device-controls">
+                            <div class="status-indicator status-off" id="lightStatus">OFF</div>
+                            <div class="arrow-icon">▶</div>
+                        </div>
+                    </div>
+
+                    <div class="device-item" onclick="showDeviceControl('ac')">
+                        <div class="device-info">
+                            <div class="device-icon device-icon-ac">❄️</div>
+                            <div class="device-details">
+                                <div class="device-name">空调控制</div>
+                                <div class="device-status" id="acStatusText">已关闭</div>
+                            </div>
+                        </div>
+                        <div class="device-controls">
+                            <div class="status-indicator status-off" id="acStatus">OFF</div>
+                            <div class="arrow-icon">▶</div>
+                        </div>
+                    </div>
+
+                    <div class="device-item" onclick="showDeviceControl('curtain')">
+                        <div class="device-info">
+                            <div class="device-icon device-icon-curtain">🏠</div>
+                            <div class="device-details">
+                                <div class="device-name">窗帘控制</div>
+                                <div class="device-status" id="curtainStatusText">已关闭</div>
+                            </div>
+                        </div>
+                        <div class="device-controls">
+                            <div class="status-indicator status-closed" id="curtainStatus">CLOSE</div>
+                            <div class="arrow-icon">▶</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 控制模式选择 -->
+                <div class="control-mode-section">
+                    <div class="section-title">控制模式</div>
+                    <div class="mode-selector">
+                        <div class="mode-option active" onclick="switchMode('direct')">
+                            <div class="mode-text">直接</div>
+                        </div>
+                        <div class="mode-option" onclick="switchMode('voice')">
+                            <div class="mode-text">语音</div>
+                        </div>
+                        <div class="mode-option" onclick="switchMode('gesture')">
+                            <div class="mode-text">手势</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 手动控制面板 -->
+                <div class="manual-control-panel" id="manualControlPanel">
+                    <div class="section-title">手动控制</div>
+                    
+                    <!-- 灯光控制 -->
+                    <div class="control-section">
+                        <div class="control-header">
+                            <div class="control-label">💡 灯光</div>
+                            <div class="toggle-switch" id="lightToggle" onclick="toggleLight()">
+                                <div class="switch-handle"></div>
+                            </div>
+                        </div>
+                        <div class="slider-container" id="lightSliderContainer" style="display: none;">
+                            <div class="slider-label">亮度: <span id="brightnessDisplay">50</span>%</div>
+                            <div class="slider-track">
+                                <div class="slider-progress" id="brightnessProgress" style="width: 50%"></div>
+                                <div class="slider-thumb" id="brightnessThumb" style="left: 50%"></div>
+                            </div>
+                            <div class="slider-buttons">
+                                <div class="slider-btn" onclick="adjustBrightness(-10)">-</div>
+                                <div class="slider-btn" onclick="adjustBrightness(10)">+</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 空调控制 -->
+                    <div class="control-section">
+                        <div class="control-header">
+                            <div class="control-label">❄️ 空调</div>
+                            <div class="toggle-switch" id="acToggle" onclick="toggleAC()">
+                                <div class="switch-handle"></div>
+                            </div>
+                        </div>
+                        <div class="slider-container" id="acSliderContainer" style="display: none;">
+                            <div class="slider-label">温度: <span id="temperatureDisplay">26</span>°C</div>
+                            <div class="slider-track">
+                                <div class="slider-progress" id="temperatureProgress" style="width: 71%"></div>
+                                <div class="slider-thumb" id="temperatureThumb" style="left: 71%"></div>
+                            </div>
+                            <div class="slider-buttons">
+                                <div class="slider-btn" onclick="adjustTemp(-1)">-</div>
+                                <div class="slider-btn" onclick="adjustTemp(1)">+</div>
+                            </div>
+                            <div class="mode-selector-mini">
+                                <div class="mode-chip-mini selected" id="coolMode" onclick="setACMode('cool')">制冷</div>
+                                <div class="mode-chip-mini" id="heatMode" onclick="setACMode('heat')">制热</div>
+                                <div class="mode-chip-mini" id="autoMode" onclick="setACMode('auto')">自动</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 窗帘控制 -->
+                    <div class="control-section">
+                        <div class="control-header">
+                            <div class="control-label">🏠 窗帘</div>
+                            <div class="toggle-switch" id="curtainToggle" onclick="toggleCurtain()">
+                                <div class="switch-handle"></div>
+                            </div>
+                        </div>
+                        <div class="slider-container" id="curtainSliderContainer" style="display: none;">
+                            <div class="slider-label">开启度: <span id="positionDisplay">0</span>%</div>
+                            <div class="slider-track">
+                                <div class="slider-progress" id="positionProgress" style="width: 0%"></div>
+                                <div class="slider-thumb" id="positionThumb" style="left: 0%"></div>
+                            </div>
+                            <div class="slider-buttons">
+                                <div class="slider-btn" onclick="adjustPosition(-10)">-</div>
+                                <div class="slider-btn" onclick="adjustPosition(10)">+</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 设备详情界面 -->
+            <div class="device-view" id="deviceView">
+                <div class="device-header">
+                    <div class="back-btn" onclick="showMainView()">‹ 返回</div>
+                    <div class="device-title" id="deviceTitle">设备控制</div>
+                </div>
+                
+                <div class="device-content">
+                    <div class="control-section">
+                        <div class="control-title">设备开关</div>
+                        <button class="toggle-btn" id="deviceToggle" onclick="toggleSelectedDevice()">开启</button>
+                    </div>
+                    
+                    <!-- 灯光控制 -->
+                    <div class="control-section" id="lightControls">
+                        <div class="control-title">亮度调节</div>
+                        <div class="slider-container">
+                            <div class="slider-label">
+                                <span>亮度</span>
+                                <span id="brightnessValue">50%</span>
+                            </div>
+                            <input type="range" class="slider" id="brightnessSlider" min="0" max="100" value="50" oninput="updateBrightness(this.value)">
+                        </div>
+                    </div>
+                    
+                    <!-- 空调控制 -->
+                    <div class="control-section" id="acControls">
+                        <div class="control-title">温度调节</div>
+                        <div class="slider-container">
+                            <div class="slider-label">
+                                <span>温度</span>
+                                <span id="temperatureValue">26°C</span>
+                            </div>
+                            <input type="range" class="slider" id="temperatureSlider" min="16" max="30" value="26" oninput="updateTemperature(this.value)">
+                        </div>
+                    </div>
+                    
+                    <!-- 窗帘控制 -->
+                    <div class="control-section" id="curtainControls">
+                        <div class="control-title">位置调节</div>
+                        <div class="slider-container">
+                            <div class="slider-label">
+                                <span>开启程度</span>
+                                <span id="positionValue">0%</span>
+                            </div>
+                            <input type="range" class="slider" id="positionSlider" min="0" max="100" value="0" oninput="updatePosition(this.value)">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 应用状态
+        let currentView = 'main';
+        let currentMode = 'direct';
+        let selectedDevice = { type: '', title: '', status: '', info: '' };
+        
+        // 设备状态
+        const devices = {
+            light: { status: 'off', brightness: 50 },
+            airConditioner: { status: 'off', temperature: 26, mode: 'cool' },
+            curtain: { status: 'closed', position: 0 }
+        };
+
+        // 模式状态
+        const modeStates = {
+            voice: { isListening: false },
+            gesture: { isEnabled: false }
+        };
+
+        // 更新时间显示
+        function updateTime() {
+            const now = new Date();
+            const timeString = now.getHours().toString().padStart(2, '0') + ':' + 
+                             now.getMinutes().toString().padStart(2, '0');
+            document.getElementById('currentTime').textContent = timeString;
+        }
+
+        // 获取状态文本
+        function getStatusText(device, status) {
+            if (device === 'light') {
+                return status === 'on' ? `已开启 ${devices.light.brightness}%` : '已关闭';
+            } else if (device === 'ac') {
+                return status === 'on' ? `${devices.airConditioner.temperature}°C · ${getModeText(devices.airConditioner.mode)}` : '已关闭';
+            } else if (device === 'curtain') {
+                return status === 'open' ? `已开启 ${devices.curtain.position}%` : '已关闭';
+            }
+            return '';
+        }
+
+        // 显示设备控制界面
+        function showDeviceControl(deviceType) {
+            currentView = 'device';
+            
+            switch(deviceType) {
+                case 'light':
+                    selectedDevice = {
+                        type: 'light',
+                        title: '灯光',
+                        status: devices.light.status
+                    };
+                    document.getElementById('lightControls').style.display = 'block';
+                    document.getElementById('acControls').style.display = 'none';
+                    document.getElementById('curtainControls').style.display = 'none';
+                    break;
+                case 'ac':
+                    selectedDevice = {
+                        type: 'ac',
+                        title: '空调',
+                        status: devices.airConditioner.status
+                    };
+                    document.getElementById('lightControls').style.display = 'none';
+                    document.getElementById('acControls').style.display = 'block';
+                    document.getElementById('curtainControls').style.display = 'none';
+                    break;
+                case 'curtain':
+                    selectedDevice = {
+                        type: 'curtain',
+                        title: '窗帘',
+                        status: devices.curtain.status
+                    };
+                    document.getElementById('lightControls').style.display = 'none';
+                    document.getElementById('acControls').style.display = 'none';
+                    document.getElementById('curtainControls').style.display = 'block';
+                    break;
+            }
+            
+            document.getElementById('deviceTitle').textContent = selectedDevice.title;
+            updateDeviceToggle();
+            
+            document.getElementById('mainView').style.display = 'none';
+            document.getElementById('deviceView').style.display = 'flex';
+        }
+
+        // 返回主界面
+        function showMainView() {
+            currentView = 'main';
+            document.getElementById('mainView').style.display = 'flex';
+            document.getElementById('deviceView').style.display = 'none';
+        }
+
+        // 切换模式
+        function switchMode(mode) {
+            currentMode = mode;
+            document.querySelectorAll('.mode-option').forEach(option => {
+                option.classList.remove('active');
+            });
+            event.target.closest('.mode-option').classList.add('active');
+            
+            // 显示/隐藏手动控制面板
+            const manualPanel = document.getElementById('manualControlPanel');
+            if (mode === 'direct') {
+                manualPanel.style.display = 'block';
+            } else {
+                manualPanel.style.display = 'none';
+            }
+        }
+
+        // 切换选中设备状态
+        function toggleSelectedDevice() {
+            switch(selectedDevice.type) {
+                case 'light':
+                    toggleLight();
+                    break;
+                case 'ac':
+                    toggleAC();
+                    break;
+                case 'curtain':
+                    toggleCurtain();
+                    break;
+            }
+            updateDeviceDisplay();
+            updateDeviceToggle();
+        }
+
+        // 设备开关切换
+        function toggleLight() {
+            devices.light.status = devices.light.status === 'on' ? 'off' : 'on';
+            updateToggleSwitch('lightToggle', devices.light.status === 'on');
+            updateSliderVisibility('lightSliderContainer', devices.light.status === 'on');
+            updateDeviceDisplay();
+        }
+
+        function toggleAC() {
+            devices.airConditioner.status = devices.airConditioner.status === 'on' ? 'off' : 'on';
+            updateToggleSwitch('acToggle', devices.airConditioner.status === 'on');
+            updateSliderVisibility('acSliderContainer', devices.airConditioner.status === 'on');
+            updateDeviceDisplay();
+        }
+
+        function toggleCurtain() {
+            devices.curtain.status = devices.curtain.status === 'open' ? 'closed' : 'open';
+            updateToggleSwitch('curtainToggle', devices.curtain.status === 'open');
+            updateSliderVisibility('curtainSliderContainer', devices.curtain.status === 'open');
+            updateDeviceDisplay();
+        }
+
+        // 更新开关状态
+        function updateToggleSwitch(switchId, isOn) {
+            const switchElement = document.getElementById(switchId);
+            if (isOn) {
+                switchElement.classList.add('on');
+            } else {
+                switchElement.classList.remove('on');
+            }
+        }
+
+        // 更新滑块可见性
+        function updateSliderVisibility(containerId, isVisible) {
+            const container = document.getElementById(containerId);
+            container.style.display = isVisible ? 'block' : 'none';
+        }
+
+        // 更新设备切换按钮
+        function updateDeviceToggle() {
+            const toggleBtn = document.getElementById('deviceToggle');
+            const isOn = selectedDevice.status === 'on' || selectedDevice.status === 'open';
+            
+            toggleBtn.textContent = isOn ? '关闭' : '开启';
+            toggleBtn.className = isOn ? 'toggle-btn on' : 'toggle-btn';
+        }
+
+        // 调整亮度
+        function adjustBrightness(delta) {
+            devices.light.brightness = Math.max(0, Math.min(100, devices.light.brightness + delta));
+            updateSliderDisplay('brightness', devices.light.brightness);
+            updateDeviceDisplay();
+        }
+
+        // 调整温度
+        function adjustTemp(delta) {
+            devices.airConditioner.temperature = Math.max(16, Math.min(30, devices.airConditioner.temperature + delta));
+            const percentage = (devices.airConditioner.temperature - 16) * 100 / 14;
+            updateSliderDisplay('temperature', devices.airConditioner.temperature, percentage);
+            updateDeviceDisplay();
+        }
+
+        // 调整位置
+        function adjustPosition(delta) {
+            devices.curtain.position = Math.max(0, Math.min(100, devices.curtain.position + delta));
+            updateSliderDisplay('position', devices.curtain.position);
+            updateDeviceDisplay();
+        }
+
+        // 设置空调模式
+        function setACMode(mode) {
+            devices.airConditioner.mode = mode;
+            document.querySelectorAll('.mode-chip-mini').forEach(chip => {
+                chip.classList.remove('selected');
+            });
+            document.getElementById(mode + 'Mode').classList.add('selected');
+            updateDeviceDisplay();
+        }
+
+        // 更新滑块显示
+        function updateSliderDisplay(type, value, percentage = null) {
+            const displayId = type + 'Display';
+            const progressId = type + 'Progress';
+            const thumbId = type + 'Thumb';
+            
+            if (type === 'brightness' || type === 'position') {
+                document.getElementById(displayId).textContent = value;
+                document.getElementById(progressId).style.width = value + '%';
+                document.getElementById(thumbId).style.left = value + '%';
+            } else if (type === 'temperature') {
+                document.getElementById(displayId).textContent = value;
+                document.getElementById(progressId).style.width = percentage + '%';
+                document.getElementById(thumbId).style.left = percentage + '%';
+            }
+        }
+
+        // 获取模式文本
+        function getModeText(mode) {
+            const modeTexts = {
+                'cool': '制冷',
+                'heat': '制热',
+                'auto': '自动'
+            };
+            return modeTexts[mode] || '制冷';
+        }
+
+        // 更新设备显示
+        function updateDeviceDisplay() {
+            // 更新灯光状态
+            const lightStatus = document.getElementById('lightStatus');
+            const lightStatusText = document.getElementById('lightStatusText');
+            lightStatus.textContent = devices.light.status === 'on' ? 'ON' : 'OFF';
+            lightStatus.className = `status-indicator ${devices.light.status === 'on' ? 'status-on' : 'status-off'}`;
+            lightStatusText.textContent = getStatusText('light', devices.light.status);
+
+            // 更新空调状态
+            const acStatus = document.getElementById('acStatus');
+            const acStatusText = document.getElementById('acStatusText');
+            acStatus.textContent = devices.airConditioner.status === 'on' ? 'ON' : 'OFF';
+            acStatus.className = `status-indicator ${devices.airConditioner.status === 'on' ? 'status-on' : 'status-off'}`;
+            acStatusText.textContent = getStatusText('ac', devices.airConditioner.status);
+
+            // 更新窗帘状态
+            const curtainStatus = document.getElementById('curtainStatus');
+            const curtainStatusText = document.getElementById('curtainStatusText');
+            curtainStatus.textContent = devices.curtain.status === 'open' ? 'OPEN' : 'CLOSE';
+            curtainStatus.className = `status-indicator ${devices.curtain.status === 'open' ? 'status-open' : 'status-closed'}`;
+            curtainStatusText.textContent = getStatusText('curtain', devices.curtain.status);
+        }
+
+        // 初始化所有控件状态
+        function initializeControls() {
+            // 初始化开关状态
+            updateToggleSwitch('lightToggle', devices.light.status === 'on');
+            updateToggleSwitch('acToggle', devices.airConditioner.status === 'on');
+            updateToggleSwitch('curtainToggle', devices.curtain.status === 'open');
+            
+            // 初始化滑块显示
+            updateSliderDisplay('brightness', devices.light.brightness);
+            updateSliderDisplay('temperature', devices.airConditioner.temperature, (devices.airConditioner.temperature - 16) * 100 / 14);
+            updateSliderDisplay('position', devices.curtain.position);
+            
+            // 初始化滑块可见性
+            updateSliderVisibility('lightSliderContainer', devices.light.status === 'on');
+            updateSliderVisibility('acSliderContainer', devices.airConditioner.status === 'on');
+            updateSliderVisibility('curtainSliderContainer', devices.curtain.status === 'open');
+            
+            // 初始化空调模式
+            setACMode(devices.airConditioner.mode);
+        }
+
+        // 初始化
+        updateTime();
+        setInterval(updateTime, 1000);
+        updateDeviceDisplay();
+        initializeControls();
+        
+        // 确保默认显示手动控制面板
+        switchMode('direct');
+    </script>
+</body>
+</html>

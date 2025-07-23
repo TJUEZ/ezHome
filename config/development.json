@@ -1,133 +1,48 @@
 {
-  "environment": "development",
-  "version": "2.0.0",
-  
   "mqtt": {
-    "broker": {
-      "host": "broker.emqx.io",
-      "port": 1883,
-      "protocol": "mqtt"
-    },
-    "client": {
-      "keepAlive": 60,
-      "connectTimeout": 30000,
-      "reconnectPeriod": 1000,
-      "clean": true
-    },
+    "broker": "broker.emqx.io",
+    "port": 1883,
+    "clientIdPrefix": "smart_home_dev_",
+    "reconnectPeriod": 5000,
+    "connectTimeout": 10000,
+    "keepAlive": 60,
     "topics": {
-      "base_prefix": "smart_home",
-      "device_command": "smart_home/{room_id}/{device_id}/command",
-      "device_status": "smart_home/{room_id}/{device_id}/status",
-      "device_config": "smart_home/{room_id}/{device_id}/config",
-      "system_status": "smart_home/system/status",
-      "user_command": "smart_home/user/{user_id}/command",
-      "health_data": "smart_home/health/{user_id}/data"
-    },
-    "qos": {
-      "device_command": 1,
-      "device_status": 0,
-      "system_heartbeat": 0,
-      "health_alert": 2,
-      "health_data": 1,
-      "user_command": 1,
-      "error": 2
+      "deviceStatus": "smart_home/{roomId}/{deviceId}/status",
+      "deviceCommand": "smart_home/{roomId}/{deviceId}/command",
+      "systemStatus": "smart_home/system/status",
+      "healthData": "smart_home/health/{userId}/data",
+      "healthAlert": "smart_home/health/{userId}/alert"
     }
   },
-  
   "websocket": {
-    "host": "localhost",
     "port": 8766,
-    "heartbeat_interval": 30000,
-    "connection_timeout": 10000
+    "host": "localhost",
+    "path": "/ws",
+    "reconnectInterval": 5000,
+    "reconnectAttempts": 10
   },
-  
-  "cloud_platform": {
-    "host": "0.0.0.0",
-    "port": 5000,
-    "debug": true,
-    "threaded": true,
-    "cors": {
-      "origins": "*",
-      "methods": ["GET", "POST", "PUT", "DELETE"],
-      "headers": ["Content-Type", "Authorization"]
-    }
+  "api": {
+    "port": 5001,
+    "host": "localhost",
+    "basePath": "/api",
+    "timeout": 30000
   },
-  
   "devices": {
-    "discovery_timeout": 30000,
-    "command_timeout": 5000,
-    "retry_attempts": 3,
-    "status_update_interval": 60000,
-    "offline_threshold": 300000
+    "discoveryTimeout": 30000,
+    "commandTimeout": 5000,
+    "retryAttempts": 3,
+    "syncInterval": 10000
   },
-  
-  "health_monitoring": {
-    "sitting_reminder": {
-      "threshold_minutes": 60,
-      "interval_minutes": 5
-    },
-    "handwash_reminder": {
-      "interval_hours": 2
-    },
-    "data_retention_days": 30
-  },
-  
-  "multimodal": {
-    "voice": {
-      "language": "zh-CN",
-      "continuous": true,
-      "interim_results": true,
-      "max_alternatives": 3,
-      "wake_word": "小爱同学",
-      "sensitivity": 0.7,
-      "timeout": 10000
-    },
-    "gesture": {
-      "sensitivity": 0.8,
-      "min_confidence": 0.9,
-      "detection_region": {
-        "x": 0,
-        "y": 0,
-        "width": 640,
-        "height": 480
-      }
-    },
-    "action": {
-      "sensitivity": 0.7,
-      "min_confidence": 0.8,
-      "sensor_sample_rate": 50
-    },
-    "fusion": {
-      "strategy": "priority_based",
-      "priorities": {
-        "voice": 3,
-        "gesture": 2,
-        "action": 1
-      }
-    }
-  },
-  
   "logging": {
-    "level": "DEBUG",
-    "format": "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    "file": "logs/development.log",
-    "max_size": "10MB",
-    "backup_count": 5
+    "level": "debug",
+    "maxLogs": 1000,
+    "logToFile": true,
+    "logFilePath": "./logs"
   },
-  
-  "database": {
-    "type": "sqlite",
-    "path": "data/smart_home_dev.db",
-    "pool_size": 10,
-    "timeout": 30
-  },
-  
-  "security": {
-    "jwt_secret": "dev_secret_key_change_in_production",
-    "jwt_expiration": 3600,
-    "rate_limiting": {
-      "enabled": false,
-      "requests_per_minute": 100
-    }
+  "wearable": {
+    "apiEndpoint": "http://localhost:5001/api",
+    "syncInterval": 5000,
+    "offlineCache": true,
+    "maxCacheItems": 100
   }
 }

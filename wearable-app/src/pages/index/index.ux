@@ -1,0 +1,2011 @@
+<template>
+  <div class="w-full h-full bg-gradient">
+    <!-- 主界面 -->
+    <div class="main-page" if="{{ currentView === 'main' }}">
+      
+      <!-- 现代化标题栏 -->
+      <list class="main-list">
+        <list-item class="modern-header" type="title">
+          <div class="header-content">
+            <div class="time-section">
+              <text class="current-time">{{ currentTime }}</text>
+              <text class="date-text">{{ currentDate }}</text>
+            </div>
+            <div class="status-indicators">
+              <div class="battery-indicator">
+                <text class="battery-icon">🔋</text>
+                <text class="battery-text">85%</text>
+              </div>
+              <div class="connection-indicator">
+                <text class="wifi-icon">📶</text>
+              </div>
+            </div>
+          </div>
+          <text class="app-title">智能家居控制中心</text>
+        </list-item>
+        
+        <!-- 场景模式快捷选择 -->
+        <list-item class="scene-modes" type="scene">
+          <text class="section-title">场景模式</text>
+          <div class="scene-grid">
+            <div class="scene-card {{ currentScene === 'home' ? 'active' : '' }}" onclick="setScene('home')">
+              <text class="scene-icon">🏠</text>
+              <text class="scene-name">居家</text>
+            </div>
+            <div class="scene-card {{ currentScene === 'sleep' ? 'active' : '' }}" onclick="setScene('sleep')">
+              <text class="scene-icon">🌙</text>
+              <text class="scene-name">睡眠</text>
+            </div>
+            <div class="scene-card {{ currentScene === 'away' ? 'active' : '' }}" onclick="setScene('away')">
+              <text class="scene-icon">🚪</text>
+              <text class="scene-name">外出</text>
+            </div>
+            <div class="scene-card {{ currentScene === 'party' ? 'active' : '' }}" onclick="setScene('party')">
+              <text class="scene-icon">🎉</text>
+              <text class="scene-name">聚会</text>
+            </div>
+          </div>
+        </list-item>
+        
+        <!-- 设备控制卡片 -->
+        <list-item class="device-cards" type="device">
+          <text class="section-title">设备控制</text>
+          <div class="cards-container">
+            <div class="device-card {{ devices.light.status === 'on' ? 'active' : '' }}" 
+                 onclick="showDeviceControl('light')">
+              <div class="card-header">
+                <div class="device-icon light-icon">
+                  <text class="icon-text">💡</text>
+                </div>
+                <div class="device-toggle {{ devices.light.status === 'on' ? 'on' : 'off' }}" 
+                     onclick="toggleLight">
+                  <div class="toggle-handle"></div>
+                </div>
+              </div>
+              <div class="card-content">
+                <text class="device-name">智能灯光</text>
+                <text class="device-status">{{ devices.light.status === 'on' ? devices.light.brightness + '% 亮度' : '已关闭' }}</text>
+              </div>
+              <div class="card-progress" if="{{ devices.light.status === 'on' }}">
+                <div class="progress-bar" style="width: {{ devices.light.brightness }}%"></div>
+              </div>
+            </div>
+        
+            <div class="device-card {{ devices.airConditioner.status === 'on' ? 'active' : '' }}" 
+                 onclick="showDeviceControl('ac')">
+              <div class="card-header">
+                <div class="device-icon ac-icon">
+                  <text class="icon-text">❄️</text>
+                </div>
+                <div class="device-toggle {{ devices.airConditioner.status === 'on' ? 'on' : 'off' }}" 
+                     onclick="toggleAC">
+                  <div class="toggle-handle"></div>
+                </div>
+              </div>
+              <div class="card-content">
+                <text class="device-name">智能空调</text>
+                <text class="device-status">{{ devices.airConditioner.status === 'on' ? devices.airConditioner.temperature + '°C · ' + getModeText(devices.airConditioner.mode) : '已关闭' }}</text>
+              </div>
+              <div class="card-indicator" if="{{ devices.airConditioner.status === 'on' }}">
+                <div class="temp-indicator {{ devices.airConditioner.mode }}">
+                  <text class="temp-text">{{ devices.airConditioner.temperature }}°</text>
+                </div>
+              </div>
+            </div>
+        
+            <div class="device-card {{ devices.curtain.status === 'open' ? 'active' : '' }}" 
+                 onclick="showDeviceControl('curtain')">
+              <div class="card-header">
+                <div class="device-icon curtain-icon">
+                  <text class="icon-text">🪟</text>
+                </div>
+                <div class="device-toggle {{ devices.curtain.status === 'open' ? 'on' : 'off' }}" 
+                     onclick="toggleCurtain">
+                  <div class="toggle-handle"></div>
+                </div>
+              </div>
+              <div class="card-content">
+                <text class="device-name">智能窗帘</text>
+                <text class="device-status">{{ devices.curtain.status === 'open' ? '开启 ' + devices.curtain.position + '%' : '已关闭' }}</text>
+              </div>
+              <div class="card-progress" if="{{ devices.curtain.status === 'open' }}">
+                <div class="progress-bar" style="width: {{ devices.curtain.position }}%"></div>
+              </div>
+            </div>
+          </div>
+        </list-item>
+        
+        <!-- 分隔线 -->
+        <list-item class="divider-item" type="divider">
+          <div class="divider-line"></div>
+        </list-item>
+        
+        <!-- 控制模式选择 -->
+        <list-item class="control-mode-item" type="control-mode">
+          <text class="section-title">控制模式</text>
+          <div class="mode-selector">
+            <div class="mode-option {{ currentMode === 'direct' ? 'active' : '' }}" 
+                 onclick="switchMode('direct')">
+              <text class="mode-text">直接</text>
+            </div>
+            <div class="mode-option {{ currentMode === 'voice' ? 'active' : '' }}" 
+                 onclick="switchMode('voice')">
+              <text class="mode-text">语音</text>
+            </div>
+            <div class="mode-option {{ currentMode === 'gesture' ? 'active' : '' }}" 
+                 onclick="switchMode('gesture')">
+              <text class="mode-text">手势</text>
+            </div>
+          </div>
+        </list-item>
+        
+        <!-- 语音控制界面 -->
+        <list-item class="voice-control-item" type="voice-control" if="{{ currentMode === 'voice' }}">
+          <div class="voice-interface">
+            <div class="voice-status {{ voiceStatus.isListening ? 'listening' : '' }}">
+              <text class="voice-icon">🎤</text>
+              <text class="voice-text">{{ voiceStatus.isListening ? '正在监听...' : '点击开始语音控制' }}</text>
+            </div>
+            <div class="voice-button {{ voiceStatus.isListening ? 'active' : '' }}" 
+                 onclick="toggleVoiceListening">
+              <text class="voice-btn-text">{{ voiceStatus.isListening ? '停止' : '开始' }}</text>
+            </div>
+          </div>
+        </list-item>
+        
+        <!-- 手势控制界面 -->
+        <list-item class="gesture-control-item" type="gesture-control" if="{{ currentMode === 'gesture' }}">
+          <div class="gesture-interface">
+            <div class="gesture-status {{ gestureStatus.isEnabled ? 'enabled' : '' }}">
+              <text class="gesture-icon">👋</text>
+              <text class="gesture-text">{{ gestureStatus.isEnabled ? '手势识别已开启' : '点击启用手势控制' }}</text>
+            </div>
+            <div class="gesture-button {{ gestureStatus.isEnabled ? 'active' : '' }}" 
+                 onclick="toggleGestureRecognition">
+              <text class="gesture-btn-text">{{ gestureStatus.isEnabled ? '停止' : '开始' }}</text>
+            </div>
+          </div>
+        </list-item>
+        
+        <!-- 手动控制面板 -->
+        <list-item class="manual-control-item" type="manual-control" if="{{ currentMode === 'direct' }}">
+          <div class="manual-control-panel">
+            <text class="section-title">手动控制</text>
+            
+            <!-- 灯光控制 -->
+            <div class="control-section">
+              <div class="control-header">
+                <text class="control-label">💡 灯光</text>
+                <div class="toggle-switch {{ devices.light.status === 'on' ? 'on' : 'off' }}" 
+                     onclick="toggleLight">
+                  <div class="switch-handle"></div>
+                </div>
+              </div>
+              <div class="slider-container" if="{{ devices.light.status === 'on' }}">
+                <text class="slider-label">亮度: {{ devices.light.brightness }}%</text>
+                <div class="slider-track">
+                  <div class="slider-progress" style="width: {{ devices.light.brightness }}%"></div>
+                  <div class="slider-thumb" style="left: {{ devices.light.brightness }}%" 
+                       ontouchstart="startSlider('brightness', $event)" 
+                       ontouchmove="moveSlider('brightness', $event)" 
+                       ontouchend="endSlider"></div>
+                </div>
+                <div class="slider-buttons">
+                  <div class="slider-btn" onclick="adjustBrightness(-10)">
+                    <text>-</text>
+                  </div>
+                  <div class="slider-btn" onclick="adjustBrightness(10)">
+                    <text>+</text>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <!-- 空调控制 -->
+            <div class="control-section">
+              <div class="control-header">
+                <text class="control-label">❄️ 空调</text>
+                <div class="toggle-switch {{ devices.airConditioner.status === 'on' ? 'on' : 'off' }}" 
+                     onclick="toggleAC">
+                  <div class="switch-handle"></div>
+                </div>
+              </div>
+              <div class="slider-container" if="{{ devices.airConditioner.status === 'on' }}">
+                <text class="slider-label">温度: {{ devices.airConditioner.temperature }}°C</text>
+                <div class="slider-track">
+                  <div class="slider-progress" style="width: {{ (devices.airConditioner.temperature - 16) * 100 / 14 }}%"></div>
+                  <div class="slider-thumb" style="left: {{ (devices.airConditioner.temperature - 16) * 100 / 14 }}%" 
+                       ontouchstart="startSlider('temperature', $event)" 
+                       ontouchmove="moveSlider('temperature', $event)" 
+                       ontouchend="endSlider"></div>
+                </div>
+                <div class="slider-buttons">
+                  <div class="slider-btn" onclick="adjustTemp(-1)">
+                    <text>-</text>
+                  </div>
+                  <div class="slider-btn" onclick="adjustTemp(1)">
+                    <text>+</text>
+                  </div>
+                </div>
+                <div class="mode-selector-mini">
+                  <div class="mode-chip-mini {{ devices.airConditioner.mode === 'cool' ? 'selected' : '' }}" 
+                       onclick="setACMode('cool')">
+                    <text>制冷</text>
+                  </div>
+                  <div class="mode-chip-mini {{ devices.airConditioner.mode === 'heat' ? 'selected' : '' }}" 
+                       onclick="setACMode('heat')">
+                    <text>制热</text>
+                  </div>
+                  <div class="mode-chip-mini {{ devices.airConditioner.mode === 'auto' ? 'selected' : '' }}" 
+                       onclick="setACMode('auto')">
+                    <text>自动</text>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <!-- 窗帘控制 -->
+            <div class="control-section">
+              <div class="control-header">
+                <text class="control-label">🏠 窗帘</text>
+                <div class="toggle-switch {{ devices.curtain.status === 'open' ? 'on' : 'off' }}" 
+                     onclick="toggleCurtain">
+                  <div class="switch-handle"></div>
+                </div>
+              </div>
+              <div class="slider-container" if="{{ devices.curtain.status === 'open' }}">
+                <text class="slider-label">开启度: {{ devices.curtain.position }}%</text>
+                <div class="slider-track">
+                  <div class="slider-progress" style="width: {{ devices.curtain.position }}%"></div>
+                  <div class="slider-thumb" style="left: {{ devices.curtain.position }}%" 
+                       ontouchstart="startSlider('position', $event)" 
+                       ontouchmove="moveSlider('position', $event)" 
+                       ontouchend="endSlider"></div>
+                </div>
+                <div class="slider-buttons">
+                  <div class="slider-btn" onclick="adjustPosition(-10)">
+                    <text>-</text>
+                  </div>
+                  <div class="slider-btn" onclick="adjustPosition(10)">
+                    <text>+</text>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </list-item>
+        
+        <!-- 分隔线 -->
+        <list-item class="divider-item" type="divider">
+          <div class="divider-line"></div>
+        </list-item>
+        
+        <!-- 功能入口 -->
+        <list-item class="function-entries-item" type="function">
+          <div class="function-entries">
+            <div class="entry-item" onclick="goToVoice">
+              <text class="entry-icon">🎤</text>
+              <text class="entry-text">语音控制</text>
+            </div>
+            <div class="entry-item" onclick="goToGesture">
+              <text class="entry-icon">👋</text>
+              <text class="entry-text">手势设置</text>
+            </div>
+            <div class="entry-item" onclick="goToHealth">
+              <text class="entry-icon">❤️</text>
+              <text class="entry-text">健康监测</text>
+            </div>
+            <div class="entry-item" onclick="goToMultimodal">
+              <text class="entry-icon">🔄</text>
+              <text class="entry-text">多模态管理</text>
+            </div>
+            <div class="entry-item" onclick="goToSettings">
+              <text class="entry-icon">⚙️</text>
+              <text class="entry-text">设置</text>
+            </div>
+          </div>
+        </list-item>
+        
+        <!-- 状态摘要 -->
+        <list-item class="status-summary-item" type="status">
+          <text class="status-summary">{{ getStatusSummary() }}</text>
+        </list-item>
+        
+      </list>
+    </div>
+
+    <!-- 设备详情页面 -->
+    <div class="detail-page" if="{{ currentView === 'device' }}">
+      
+      <!-- 导航栏 -->
+      <div class="nav-bar">
+        <div class="back-button" onclick="showMainView">
+          <div class="back-arrow"></div>
+        </div>
+        <text class="nav-title">{{ selectedDevice.title }}</text>
+        <div class="nav-action" onclick="showDeviceSettings">
+          <div class="settings-icon"></div>
+        </div>
+      </div>
+
+      <!-- 设备状态显示 -->
+      <div class="device-status-panel">
+        <div class="status-visual">
+          <div class="device-avatar {{ selectedDevice.type }} {{ selectedDevice.status }}">
+            <div class="avatar-content"></div>
+          </div>
+          <text class="status-label">{{ getStatusText(selectedDevice.status) }}</text>
+          <text class="status-detail" if="{{ selectedDevice.info }}">{{ selectedDevice.info }}</text>
+        </div>
+      </div>
+
+      <!-- 快速控制 -->
+      <div class="quick-controls">
+        <div class="control-button primary {{ selectedDevice.status === 'on' || selectedDevice.status === 'open' ? 'active' : '' }}" 
+             onclick="toggleSelectedDevice">
+          <div class="control-icon power-icon"></div>
+          <text class="control-text">{{ getToggleText(selectedDevice.status) }}</text>
+        </div>
+      </div>
+
+      <!-- 滑动提示 -->
+      <div class="swipe-hint">
+        <text class="hint-text">← 滑动返回</text>
+      </div>
+    </div>
+
+    <!-- 设置弹窗 -->
+    <div class="settings-modal" if="{{ showSettings }}" onclick="hideSettings">
+      <div class="modal-content" onclick="stopPropagation">
+        <div class="modal-header">
+          <text class="modal-title">{{ settingsTitle }}</text>
+          <div class="close-button" onclick="hideSettings">
+            <div class="close-icon"></div>
+          </div>
+        </div>
+
+        <div class="modal-body">
+          <!-- 空调设置 -->
+          <div class="settings-group" if="{{ settingsType === 'ac' }}">
+            <div class="setting-row">
+              <text class="setting-label">温度调节</text>
+              <div class="temp-controls">
+                <div class="temp-button" onclick="adjustTemp(-1)">
+                  <text class="button-text">-</text>
+                </div>
+                <text class="temp-display">{{ devices.airConditioner.temperature }}°C</text>
+                <div class="temp-button" onclick="adjustTemp(1)">
+                  <text class="button-text">+</text>
+                </div>
+              </div>
+            </div>
+            
+            <div class="setting-row">
+              <text class="setting-label">运行模式</text>
+              <div class="mode-controls">
+                <div class="mode-chip {{ devices.airConditioner.mode === 'cool' ? 'selected' : '' }}" 
+                     onclick="setACMode('cool')">
+                  <text class="chip-text">制冷</text>
+                </div>
+                <div class="mode-chip {{ devices.airConditioner.mode === 'heat' ? 'selected' : '' }}" 
+                     onclick="setACMode('heat')">
+                  <text class="chip-text">制热</text>
+                </div>
+                <div class="mode-chip {{ devices.airConditioner.mode === 'auto' ? 'selected' : '' }}" 
+                     onclick="setACMode('auto')">
+                  <text class="chip-text">自动</text>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 灯光设置 -->
+          <div class="settings-group" if="{{ settingsType === 'light' }}">
+            <div class="setting-row">
+              <text class="setting-label">亮度调节</text>
+              <div class="brightness-controls">
+                <div class="brightness-button" onclick="adjustBrightness(-10)">
+                  <text class="button-text">-</text>
+                </div>
+                <text class="brightness-display">{{ devices.light.brightness }}%</text>
+                <div class="brightness-button" onclick="adjustBrightness(10)">
+                  <text class="button-text">+</text>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 窗帘设置 -->
+          <div class="settings-group" if="{{ settingsType === 'curtain' }}">
+            <div class="setting-row">
+              <text class="setting-label">位置调节</text>
+              <div class="position-controls">
+                <div class="position-button" onclick="adjustPosition(-10)">
+                  <text class="button-text">-</text>
+                </div>
+                <text class="position-display">{{ devices.curtain.position }}%</text>
+                <div class="position-button" onclick="adjustPosition(10)">
+                  <text class="button-text">+</text>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from "@system.router"
+import DeviceController from "../../common/device-controller.js"
+import VoiceController from "../../common/voice-controller.js" 
+import GestureController from "../../common/gesture-controller.js"
+
+export default {
+  private: {
+    currentMode: "direct",
+    currentView: "main",
+    deviceController: null,
+    voiceController: null,
+    gestureController: null,
+    currentTime: '',
+    currentDate: '',
+    currentScene: 'home',
+    devices: {
+      light: { status: 'off', brightness: 50 },
+      airConditioner: { status: 'off', temperature: 26, mode: 'cool' },
+      curtain: { status: 'closed', position: 0 }
+    },
+    selectedDevice: {
+      type: '',
+      title: '',
+      status: '',
+      info: ''
+    },
+    voiceStatus: {
+      isListening: false
+    },
+    gestureStatus: {
+      isEnabled: false
+    },
+    showSettings: false,
+    settingsType: '',
+    settingsTitle: '',
+    swipeDetector: {
+      startX: 0,
+      startY: 0,
+      startTime: 0
+    },
+    sliderState: {
+      isDragging: false,
+      currentSlider: '',
+      startX: 0,
+      startValue: 0
+    }
+  },
+
+  onInit() {
+    this.deviceController = new DeviceController()
+    this.voiceController = new VoiceController()
+    this.gestureController = new GestureController()
+    
+    this.updateTime()
+    this.updateDeviceStatus()
+    
+    setInterval(() => {
+      this.updateTime()
+    }, 1000)
+    
+    console.log('智能家居控制界面初始化完成')
+  },
+
+  updateTime() {
+    const now = new Date()
+    this.currentTime = now.getHours().toString().padStart(2, '0') + ':' + 
+                     now.getMinutes().toString().padStart(2, '0')
+    this.currentDate = now.toLocaleDateString('zh-CN', {
+      month: 'short',
+      day: 'numeric',
+      weekday: 'short'
+    })
+  },
+
+  // 场景模式控制
+  setScene(scene) {
+    this.currentScene = scene
+    console.log('Setting scene to:', scene)
+    
+    // 根据场景自动调整设备状态
+    switch(scene) {
+      case 'home':
+        this.devices.light.status = 'on'
+        this.devices.light.brightness = 70
+        this.devices.airConditioner.status = 'on'
+        this.devices.airConditioner.temperature = 24
+        this.devices.curtain.status = 'open'
+        this.devices.curtain.position = 50
+        break
+      case 'sleep':
+        this.devices.light.status = 'on'
+        this.devices.light.brightness = 20
+        this.devices.airConditioner.status = 'on'
+        this.devices.airConditioner.temperature = 22
+        this.devices.curtain.status = 'closed'
+        this.devices.curtain.position = 0
+        break
+      case 'away':
+        this.devices.light.status = 'off'
+        this.devices.airConditioner.status = 'off'
+        this.devices.curtain.status = 'closed'
+        this.devices.curtain.position = 0
+        break
+      case 'party':
+        this.devices.light.status = 'on'
+        this.devices.light.brightness = 100
+        this.devices.airConditioner.status = 'on'
+        this.devices.airConditioner.temperature = 20
+        this.devices.curtain.status = 'open'
+        this.devices.curtain.position = 100
+        break
+    }
+    
+    // 触发设备状态更新
+    this.updateDeviceStates()
+  },
+
+  updateDeviceStates() {
+    // 这里可以添加实际的设备控制逻辑
+    console.log('Device states updated:', this.devices)
+  },
+
+  getModeText(mode) {
+    const modeMap = {
+      'direct': '触控',
+      'voice': '语音', 
+      'gesture': '手势',
+      'cool': '制冷',
+      'heat': '制热',
+      'auto': '自动',
+      'fan': '送风'
+    }
+    return modeMap[mode] || mode
+  },
+
+  // 显示设备控制界面
+  showDeviceControl(deviceType) {
+    this.currentView = 'device'
+    switch(deviceType) {
+      case 'light':
+        this.selectedDevice = {
+          type: 'light',
+          title: '灯光',
+          status: this.devices.light.status,
+          info: this.devices.light.status === 'on' ? `亮度 ${this.devices.light.brightness}%` : ''
+        }
+        break
+      case 'ac':
+        this.selectedDevice = {
+          type: 'ac',
+          title: '空调',
+          status: this.devices.airConditioner.status,
+          info: this.devices.airConditioner.status === 'on' ? `${this.devices.airConditioner.temperature}°C · ${this.getModeText(this.devices.airConditioner.mode)}` : ''
+        }
+        break
+      case 'curtain':
+        this.selectedDevice = {
+          type: 'curtain',
+          title: '窗帘',
+          status: this.devices.curtain.status,
+          info: this.devices.curtain.status === 'open' ? `开启 ${this.devices.curtain.position}%` : ''
+        }
+        break
+    }
+  },
+
+  // 返回主界面
+  showMainView() {
+    this.currentView = 'main'
+  },
+
+  // 获取状态文本
+  getStatusText(status) {
+    const statusMap = {
+      'on': 'ON',
+      'off': 'OFF',
+      'open': 'OPEN',
+      'close': 'CLOSE',
+      'closed': 'CLOSE'
+    }
+    return statusMap[status] || status
+  },
+
+  // 获取切换按钮文本
+  getToggleText(status) {
+    const toggleMap = {
+      'on': '关闭',
+      'off': '开启',
+      'open': '关闭',
+      'close': '开启',
+      'closed': '开启'
+    }
+    return toggleMap[status] || '切换'
+  },
+
+  // 切换选中设备状态
+  toggleSelectedDevice() {
+    switch(this.selectedDevice.type) {
+      case 'light':
+        this.toggleLight()
+        break
+      case 'ac':
+        this.toggleAC()
+        break
+      case 'curtain':
+        this.toggleCurtain()
+        break
+    }
+    // 更新选中设备信息
+    this.showDeviceControl(this.selectedDevice.type)
+  },
+
+  // 显示设备设置
+  showDeviceSettings() {
+    switch(this.selectedDevice.type) {
+      case 'light':
+        this.showLightSettings()
+        break
+      case 'ac':
+        this.showACSettings()
+        break
+      case 'curtain':
+        this.showCurtainSettings()
+        break
+    }
+  },
+
+  switchMode(mode) {
+    this.currentMode = mode
+    console.log('切换到控制模式:', mode)
+  },
+
+  // 设备开关切换
+  toggleLight() {
+    const newStatus = this.devices.light.status === 'on' ? 'off' : 'on'
+    this.deviceController.controlLight(newStatus)
+    this.updateDeviceStatus()
+  },
+
+  toggleAC() {
+    const newStatus = this.devices.airConditioner.status === 'on' ? 'off' : 'on'
+    this.deviceController.controlAirConditioner(newStatus)
+    this.updateDeviceStatus()
+  },
+
+  toggleCurtain() {
+    const newStatus = this.devices.curtain.status === 'open' ? 'close' : 'open'
+    this.deviceController.controlCurtain(newStatus)
+    this.updateDeviceStatus()
+  },
+
+  // 显示设置界面
+  showLightSettings() {
+    this.settingsType = 'light'
+    this.settingsTitle = '灯光设置'
+    this.showSettings = true
+  },
+
+  showACSettings() {
+    this.settingsType = 'ac'
+    this.settingsTitle = '空调设置'
+    this.showSettings = true
+  },
+
+  showCurtainSettings() {
+    this.settingsType = 'curtain'
+    this.settingsTitle = '窗帘设置'
+    this.showSettings = true
+  },
+
+  hideSettings() {
+    this.showSettings = false
+  },
+
+  stopPropagation() {
+    // 阻止事件冒泡
+  },
+
+  // 空调设置
+  adjustTemp(delta) {
+    const newTemp = Math.max(16, Math.min(30, this.devices.airConditioner.temperature + delta))
+    this.deviceController.controlAirConditioner('setTemperature', { temperature: newTemp })
+    this.updateDeviceStatus()
+  },
+
+  setACMode(mode) {
+    this.deviceController.controlAirConditioner('setMode', { mode: mode })
+    this.updateDeviceStatus()
+  },
+
+  // 灯光设置
+  adjustBrightness(delta) {
+    const newBrightness = Math.max(0, Math.min(100, this.devices.light.brightness + delta))
+    this.deviceController.controlLight('setBrightness', { brightness: newBrightness })
+    this.updateDeviceStatus()
+  },
+
+  // 窗帘设置
+  adjustPosition(delta) {
+    const newPosition = Math.max(0, Math.min(100, this.devices.curtain.position + delta))
+    this.deviceController.controlCurtain('setPosition', { position: newPosition })
+    this.updateDeviceStatus()
+  },
+
+  // 语音控制
+  toggleVoiceListening() {
+    if (this.voiceStatus.isListening) {
+      this.voiceController.stopListening()
+      this.voiceStatus.isListening = false
+    } else {
+      this.voiceController.startListening()
+      this.voiceStatus.isListening = true
+    }
+  },
+
+  testVoice(command) {
+    const result = this.voiceController.simulateVoiceRecognition(command)
+    this.updateDeviceStatus()
+    console.log('语音测试结果:', result)
+  },
+
+  // 手势控制
+  toggleGestureRecognition() {
+    if (this.gestureStatus.isEnabled) {
+      this.gestureController.disableGestureRecognition()
+      this.gestureStatus.isEnabled = false
+    } else {
+      this.gestureController.enableGestureRecognition()
+      this.gestureStatus.isEnabled = true
+    }
+  },
+
+  testGesture(gestureType) {
+    const result = this.gestureController.simulateGesture(gestureType)
+    this.updateDeviceStatus()
+    console.log('手势测试结果:', result)
+  },
+
+  // 更新设备状态显示
+  updateDeviceStatus() {
+    const status = this.deviceController.getAllDevicesStatus()
+    this.devices = status.devices
+  },
+
+  // 滑块控制方法
+  startSlider(type, event) {
+    this.sliderState.isDragging = true
+    this.sliderState.currentSlider = type
+    this.sliderState.startX = event.touches[0].pageX
+    
+    switch(type) {
+      case 'brightness':
+        this.sliderState.startValue = this.devices.light.brightness
+        break
+      case 'temperature':
+        this.sliderState.startValue = this.devices.airConditioner.temperature
+        break
+      case 'position':
+        this.sliderState.startValue = this.devices.curtain.position
+        break
+    }
+  },
+
+  moveSlider(type, event) {
+    if (!this.sliderState.isDragging || this.sliderState.currentSlider !== type) return
+    
+    const currentX = event.touches[0].pageX
+    const deltaX = currentX - this.sliderState.startX
+    const sliderWidth = 280 // 滑块轨道宽度
+    const deltaPercent = (deltaX / sliderWidth) * 100
+    
+    let newValue = this.sliderState.startValue + deltaPercent
+    
+    switch(type) {
+      case 'brightness':
+        newValue = Math.max(0, Math.min(100, newValue))
+        this.deviceController.controlLight('setBrightness', { brightness: Math.round(newValue) })
+        break
+      case 'temperature':
+        newValue = Math.max(16, Math.min(30, this.sliderState.startValue + (deltaPercent * 14 / 100)))
+        this.deviceController.controlAirConditioner('setTemperature', { temperature: Math.round(newValue) })
+        break
+      case 'position':
+        newValue = Math.max(0, Math.min(100, newValue))
+        this.deviceController.controlCurtain('setPosition', { position: Math.round(newValue) })
+        break
+    }
+    
+    this.updateDeviceStatus()
+  },
+
+  endSlider() {
+    this.sliderState.isDragging = false
+    this.sliderState.currentSlider = ''
+  },
+
+  // 页面跳转方法
+  goToVoice() {
+    router.push({
+      uri: '/pages/voice/voice'
+    })
+  },
+
+  goToGesture() {
+    router.push({
+      uri: '/pages/gesture/gesture'
+    })
+  },
+
+  goToHealth() {
+    router.push({
+      uri: '/pages/health/health'
+    })
+  },
+
+  goToMultimodal() {
+    router.push({
+      uri: '/pages/multimodal/multimodal'
+    })
+  },
+
+  goToSettings() {
+    router.push({
+      uri: '/pages/settings/settings'
+    })
+  },
+
+  // 获取状态摘要
+  getStatusSummary() {
+    const activeDevices = []
+    if (this.devices.light.status === 'on') {
+      activeDevices.push(`灯光 ${this.devices.light.brightness}%`)
+    }
+    if (this.devices.airConditioner.status === 'on') {
+      activeDevices.push(`空调 ${this.devices.airConditioner.temperature}°C`)
+    }
+    if (this.devices.curtain.status === 'open') {
+      activeDevices.push(`窗帘 ${this.devices.curtain.position}%`)
+    }
+    
+    if (activeDevices.length === 0) {
+      return '所有设备已关闭'
+    }
+    return `已开启: ${activeDevices.join(' · ')}`
+  },
+
+  // 手势处理函数
+  handleTouchStart(event) {
+    const touch = event.touches[0]
+    this.swipeDetector.startX = touch.pageX
+    this.swipeDetector.startY = touch.pageY
+    this.swipeDetector.startTime = Date.now()
+  },
+
+  handleTouchEnd(event) {
+    const touch = event.changedTouches[0]
+    const endX = touch.pageX
+    const endY = touch.pageY
+    const endTime = Date.now()
+
+    const deltaX = endX - this.swipeDetector.startX
+    const deltaY = endY - this.swipeDetector.startY
+    const deltaTime = endTime - this.swipeDetector.startTime
+
+    const distance = Math.abs(deltaX)
+    const velocity = distance / deltaTime
+
+    // 检查是否为有效滑动手势
+    if (distance > 50 && velocity > 0.3 && Math.abs(deltaY) < Math.abs(deltaX)) {
+      if (deltaX > 0) {
+        this.handleSwipeRight()
+      } else {
+        this.handleSwipeLeft()
+      }
+    }
+  },
+
+  handleSwipeLeft() {
+    console.log('Left swipe detected')
+    if (this.currentView === 'device') {
+      // 如果在设备详情页，返回主界面
+      this.showMainView()
+    } else if (this.currentView === 'main') {
+      // 主界面左滑可以切换到下一个模式
+      const modes = ['direct', 'voice', 'gesture']
+      const currentIndex = modes.indexOf(this.currentMode)
+      const nextIndex = (currentIndex + 1) % modes.length
+      this.switchMode(modes[nextIndex])
+    }
+  },
+
+  handleSwipeRight() {
+    console.log('Right swipe detected')
+    if (this.currentView === 'main') {
+      // 主界面右滑可以切换到上一个模式
+      const modes = ['direct', 'voice', 'gesture']
+      const currentIndex = modes.indexOf(this.currentMode)
+      const prevIndex = (currentIndex - 1 + modes.length) % modes.length
+      this.switchMode(modes[prevIndex])
+    }
+  },
+
+  handleDetailSwipe() {
+    console.log('Left swipe detected on detail page')
+    // 详情页左滑返回主界面
+    this.showMainView()
+  },
+
+  goToVoice() {
+    router.push({
+      uri: "/pages/voice"
+    })
+  },
+
+  goToGesture() {
+    router.push({
+      uri: "/pages/gesture"
+    })
+  },
+
+  goToHealth() {
+    router.push({
+      uri: "/pages/health"
+    })
+  },
+
+  goToMultimodal() {
+    router.push({
+      uri: "/pages/multimodal"
+    })
+  },
+
+  goToSettings() {
+    router.push({
+      uri: "/pages/settings"
+    })
+  },
+
+  routeDetail() {
+    router.push({
+      uri: "/pages/detail"
+    })
+  },
+
+  getStatusSummary() {
+    const onCount = [
+      this.devices.light.status === 'on',
+      this.devices.airConditioner.status === 'on', 
+      this.devices.curtain.status === 'open'
+    ].filter(Boolean).length
+    
+    if (onCount === 0) {
+      return "所有设备已关闭"
+    } else if (onCount === 3) {
+      return "所有设备已开启"
+    } else {
+      return `${onCount}个设备已开启`
+    }
+  }
+}
+</script>
+
+<style>
+/* 现代化VELA界面样式 */
+.w-full { width: 100%; }
+.h-full { height: 100%; }
+.bg-gradient { 
+  background-color: #0a0a0a;
+}
+.justify-center { justify-content: center; }
+.justify-between { justify-content: space-between; }
+
+/* 主列表样式 */
+.main-list {
+  width: 100%;
+  height: 100%;
+}
+
+/* 现代化标题栏样式 */
+.modern-header {
+  flex-direction: column;
+  padding: 20px 15px;
+  background-color: #1a1a2e;
+  border-radius: 0 0 20px 20px;
+  margin-bottom: 10px;
+}
+
+.header-content {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 15px;
+}
+
+.time-section {
+  flex-direction: column;
+}
+
+.current-time {
+  font-size: 32px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 2px;
+}
+
+.date-text {
+  font-size: 18px;
+  color: #64b5f6;
+  font-weight: 400;
+}
+
+.status-indicators {
+  flex-direction: row;
+  align-items: center;
+  gap: 15px;
+}
+
+.battery-indicator, .connection-indicator {
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+}
+
+.battery-icon, .wifi-icon {
+  font-size: 16px;
+}
+
+.battery-text {
+  font-size: 14px;
+  color: #4caf50;
+  font-weight: 500;
+}
+
+.app-title {
+  font-size: 28px;
+  font-weight: 600;
+  color: #ffffff;
+  text-align: center;
+  opacity: 0.9;
+}
+
+/* 场景模式样式 */
+.scene-modes {
+  padding: 15px;
+  background-color: #050505;
+  margin: 10px 15px;
+  border-radius: 16px;
+  border: 1px solid #1a1a1a;
+}
+
+.scene-grid {
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.scene-card {
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 8px;
+  background-color: #0d0d0d;
+  border-radius: 12px;
+  border: 1px solid #1a1a1a;
+}
+
+.scene-card.active {
+  background-color: #64b5f6;
+  border-color: #64b5f6;
+}
+
+.scene-icon {
+  font-size: 20px;
+  margin-bottom: 4px;
+}
+
+.scene-name {
+  font-size: 14px;
+  color: #ffffff;
+  font-weight: 500;
+  text-align: center;
+}
+
+/* 设备卡片样式 */
+.device-cards {
+  padding: 15px;
+  background-color: #000000;
+}
+
+.cards-container {
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.device-card {
+  flex-direction: column;
+  padding: 16px;
+  background-color: #080808;
+  border-radius: 16px;
+  border: 1px solid #1a1a1a;
+}
+
+.device-card.active {
+  background-color: #141414;
+  border-color: #64b5f6;
+}
+
+.card-header {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.device-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.light-icon {
+  background-color: #ffc107;
+}
+
+.ac-icon {
+  background-color: #2196f3;
+}
+
+.curtain-icon {
+  background-color: #9c27b0;
+}
+
+.icon-text {
+  font-size: 24px;
+}
+
+.device-toggle {
+  width: 44px;
+  height: 24px;
+  border-radius: 12px;
+  background-color: #333333;
+  position: relative;
+}
+
+.device-toggle.on {
+  background-color: #4caf50;
+}
+
+.toggle-handle {
+  width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  background-color: #ffffff;
+  position: absolute;
+  top: 2px;
+  left: 2px;
+}
+
+.device-toggle-on-handle {
+  left: 30px;
+}
+
+.card-content {
+  flex-direction: column;
+  margin-bottom: 8px;
+}
+
+.device-name {
+  font-size: 18px;
+  font-weight: 600;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+
+.device-status {
+  font-size: 14px;
+  color: #888888;
+  font-weight: 400;
+}
+
+.card-progress {
+  height: 4px;
+  background-color: #1a1a1a;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.progress-bar {
+  height: 100%;
+  background-color: #64b5f6;
+  border-radius: 2px;
+}
+
+.card-indicator {
+  align-items: center;
+  justify-content: center;
+}
+
+.temp-indicator {
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  align-items: center;
+  justify-content: center;
+  background-color: #1a3a5c;
+  border: 2px solid #2196f3;
+}
+
+.temp-indicator.cool {
+  background-color: #1a3a5c;
+  border-color: #2196f3;
+}
+
+.temp-indicator.heat {
+  background-color: #5c3a1a;
+  border-color: #ff9800;
+}
+
+.temp-indicator.auto {
+  background-color: #1a5c1e;
+  border-color: #4caf50;
+}
+
+.temp-text {
+  font-size: 12px;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.status-indicator {
+  font-size: 24px;
+  font-weight: 600;
+  margin-right: 15px;
+}
+
+.status-on {
+  color: #4caf50;
+}
+
+.status-off {
+  color: #f44336;
+}
+
+.arrow-icon {
+  width: 20px;
+  height: 20px;
+  font-size: 16px;
+  color: #888888;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 分隔线样式 */
+.divider-item {
+  height: 1px;
+  padding: 0;
+}
+
+.divider-line {
+  width: 100%;
+  height: 1px;
+  background-color: #333333;
+}
+
+/* 控制模式选择样式 */
+.control-mode-item {
+  flex-direction: column;
+  padding: 20px;
+  background-color: #111111;
+}
+
+.section-title {
+  font-size: 32px;
+  font-weight: 600;
+  color: #ffffff;
+  margin-bottom: 15px;
+}
+
+.mode-selector {
+  flex-direction: row;
+  justify-content: space-around;
+  gap: 10px;
+}
+
+.mode-option {
+  flex: 1;
+  height: 60px;
+  border-radius: 30px;
+  background-color: #333333;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #444444;
+}
+
+.mode-option.active {
+  background-color: #64b5f6;
+  border-color: #64b5f6;
+}
+
+.mode-text {
+  font-size: 28px;
+  font-weight: 500;
+  color: #ffffff;
+}
+
+/* 语音控制样式 */
+.voice-control-item {
+  padding: 20px;
+  background-color: #0a0a0a;
+}
+
+.voice-interface {
+  flex-direction: column;
+  align-items: center;
+}
+
+.voice-status {
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.voice-status.listening {
+  /* animation removed for Vela compatibility */
+}
+
+.voice-icon {
+  font-size: 32px;
+  margin-right: 10px;
+}
+
+.voice-text {
+  font-size: 28px;
+  color: #ffffff;
+}
+
+.voice-button {
+  width: 200px;
+  height: 60px;
+  border-radius: 30px;
+  background-color: #333333;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #666666;
+}
+
+.voice-button.active {
+  background-color: #f44336;
+  border-color: #f44336;
+}
+
+.voice-btn-text {
+  font-size: 28px;
+  font-weight: 500;
+  color: #ffffff;
+}
+
+/* 手势控制样式 */
+.gesture-control-item {
+  padding: 20px;
+  background-color: #0a0a0a;
+}
+
+.gesture-interface {
+  flex-direction: column;
+  align-items: center;
+}
+
+.gesture-status {
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.gesture-status.enabled {
+  /* animation removed for Vela compatibility */
+}
+
+.gesture-icon {
+  font-size: 32px;
+  margin-right: 10px;
+}
+
+.gesture-text {
+  font-size: 28px;
+  color: #ffffff;
+}
+
+.gesture-button {
+  width: 200px;
+  height: 60px;
+  border-radius: 30px;
+  background-color: #333333;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #666666;
+}
+
+.gesture-button.active {
+  background-color: #ff9800;
+  border-color: #ff9800;
+}
+
+.gesture-btn-text {
+  font-size: 28px;
+  font-weight: 500;
+  color: #ffffff;
+}
+
+/* 手动控制面板样式 */
+.manual-control-item {
+  padding: 20px;
+  background-color: #0a0a0a;
+}
+
+.manual-control-panel {
+  flex-direction: column;
+}
+
+.control-section {
+  margin-bottom: 25px;
+  padding: 15px;
+  background-color: #111111;
+  border-radius: 12px;
+  border: 1px solid #222222;
+}
+
+.control-header {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.control-label {
+  font-size: 32px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.toggle-switch {
+  width: 60px;
+  height: 32px;
+  border-radius: 16px;
+  background-color: #333333;
+  position: relative;
+  border: 2px solid #444444;
+}
+
+.toggle-switch.on {
+  background-color: #4caf50;
+  border-color: #4caf50;
+}
+
+.switch-handle {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  position: absolute;
+  top: 2px;
+  left: 2px;
+}
+
+.toggle-switch-on-handle {
+  left: 30px;
+}
+
+.slider-container {
+  flex-direction: column;
+  margin-top: 10px;
+}
+
+.slider-label {
+  font-size: 24px;
+  color: #64b5f6;
+  margin-bottom: 10px;
+  font-weight: 500;
+}
+
+.slider-track {
+  width: 280px;
+  height: 8px;
+  background-color: #333333;
+  border-radius: 4px;
+  position: relative;
+  margin-bottom: 15px;
+}
+
+.slider-progress {
+  height: 100%;
+  background-color: #64b5f6;
+  border-radius: 4px;
+}
+
+.slider-thumb {
+  width: 20px;
+  height: 20px;
+  background-color: #ffffff;
+  border-radius: 50%;
+  position: absolute;
+  top: -6px;
+  margin-left: -10px;
+  box-shadow: 0 2px 6px #4d4d4d;
+  cursor: pointer;
+  transition: left 0.2s ease;
+}
+
+.slider-buttons {
+  flex-direction: row;
+  justify-content: center;
+  gap: 20px;
+}
+
+.slider-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: #333333;
+  border: 2px solid #444444;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: 600;
+  color: #ffffff;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+
+
+.mode-selector-mini {
+  flex-direction: row;
+  justify-content: space-around;
+  margin-top: 15px;
+  gap: 8px;
+}
+
+.mode-chip-mini {
+  flex: 1;
+  height: 36px;
+  background-color: #333333;
+  border-radius: 18px;
+  border: 1px solid #444444;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  color: #ffffff;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.mode-chip-mini.selected {
+  background-color: #ff6b35;
+  border-color: #ff8a50;
+  color: #ffffff;
+}
+
+/* 功能入口样式 */
+.function-entries-item {
+  padding: 20px;
+  background-color: #111111;
+  border-bottom: 1px solid #222222;
+}
+
+.function-entries {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 15px;
+}
+
+.entry-item {
+  width: 30%;
+  height: 80px;
+  background-color: #222222;
+  border-radius: 12px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #333333;
+  cursor: pointer;
+}
+
+
+
+.entry-icon {
+  font-size: 24px;
+  margin-bottom: 8px;
+}
+
+.entry-text {
+  font-size: 14px;
+  color: #ffffff;
+  text-align: center;
+  font-weight: 500;
+}
+
+/* 系统详情样式 */
+.detail-item {
+  flex-direction: row;
+  align-items: center;
+  height: 88px;
+  padding: 0 20px;
+  background-color: #000000;
+  border-bottom: 1px solid #222222;
+}
+
+.detail-info {
+  flex-direction: row;
+  align-items: center;
+  flex: 1;
+}
+
+.detail-icon {
+  width: 58px;
+  height: 58px;
+  margin-right: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  font-size: 32px;
+  background-color: #333333;
+  border: 2px solid #444444;
+}
+
+.detail-icon-system {
+  background-color: #607d8b;
+  border-color: #607d8b;
+}
+
+.detail-name {
+  font-size: 36px;
+  font-weight: 500;
+  color: #ffffff;
+}
+
+/* 状态摘要样式 */
+.status-summary-item {
+  padding: 20px;
+  align-items: center;
+  justify-content: center;
+  background-color: #111111;
+}
+
+.status-summary {
+  font-size: 24px;
+  color: #888888;
+  text-align: center;
+}
+
+/* 动画效果 */
+.pulse-animation {
+  opacity: 1;
+}
+
+.pulse-animation-dim {
+  opacity: 0.6;
+}
+
+
+/* 设备详情页面样式保持不变 */
+.detail-page {
+  flex-direction: column;
+  flex: 1;
+  background-color: #000000;
+}
+
+.nav-bar {
+  flex-direction: row;
+  align-items: center;
+  padding: 8px 16px;
+  background-color: #111111;
+  height: 44px;
+  border-bottom: 1px solid #333333;
+}
+
+.back-button {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 12px;
+}
+
+.back-arrow {
+  width: 16px;
+  height: 16px;
+  background-color: #ffffff;
+  clip-path: polygon(40% 0%, 40% 40%, 100% 40%, 100% 60%, 40% 60%, 40% 100%, 0% 50%);
+}
+
+.nav-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #ffffff;
+  flex: 1;
+}
+
+.nav-action {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.settings-icon {
+  width: 16px;
+  height: 16px;
+  background-color: #ffffff;
+  border-radius: 2px;
+}
+
+.device-status-panel {
+  margin: 20px;
+  background-color: #111111;
+  border-radius: 12px;
+  padding: 24px;
+  align-items: center;
+  border: 1px solid #222222;
+}
+
+.status-visual {
+  align-items: center;
+}
+
+.device-avatar {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+  border: 3px solid #333333;
+}
+
+.device-avatar.light {
+  background-color: #ffc107;
+  border-color: #ff8f00;
+}
+
+.device-avatar.ac {
+  background-color: #2196f3;
+  border-color: #1976d2;
+}
+
+.device-avatar.curtain {
+  background-color: #9c27b0;
+  border-color: #7b1fa2;
+}
+
+.device-avatar.on,
+.device-avatar.open {
+  box-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+}
+
+.avatar-content {
+  width: 40px;
+  height: 40px;
+  background-color: rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+}
+
+.status-label {
+  font-size: 20px;
+  font-weight: 600;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+
+.status-detail {
+  font-size: 14px;
+  color: #888888;
+}
+
+.quick-controls {
+  margin: 20px;
+  align-items: center;
+}
+
+.control-button {
+  width: 100%;
+  height: 52px;
+  border-radius: 12px;
+  background-color: #f44336;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  border: none;
+}
+
+.control-button.active {
+  background-color: #4caf50;
+}
+
+.control-icon {
+  width: 20px;
+  height: 20px;
+  margin-right: 8px;
+}
+
+.power-icon {
+  background-color: #ffffff;
+  border-radius: 50%;
+}
+
+.control-text {
+  font-size: 16px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.swipe-hint {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  margin-left: -40px;
+  background-color: rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 8px 16px;
+}
+
+.hint-text {
+  font-size: 12px;
+  color: #888888;
+}
+
+.settings-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-content {
+  width: 90%;
+  max-height: 80%;
+  background-color: #111111;
+  border-radius: 12px;
+  border: 1px solid #222222;
+}
+
+.modal-header {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid #222222;
+}
+
+.modal-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.close-button {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.close-icon {
+  width: 16px;
+  height: 16px;
+  background-color: #ffffff;
+  transform: rotate(45deg);
+}
+
+.modal-body {
+  padding: 20px;
+}
+
+.settings-group {
+  flex-direction: column;
+}
+
+.setting-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.setting-label {
+  font-size: 16px;
+  color: #ffffff;
+  flex: 1;
+}
+
+.temp-controls,
+.brightness-controls,
+.position-controls {
+  flex-direction: row;
+  align-items: center;
+}
+
+.temp-button,
+.brightness-button,
+.position-button {
+  width: 32px;
+  height: 32px;
+  background-color: #333333;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 8px;
+  font-size: 18px;
+  color: #ffffff;
+  border: 1px solid #444444;
+}
+
+.temp-display,
+.brightness-display,
+.position-display {
+  font-size: 16px;
+  font-weight: 600;
+  color: #00bcd4;
+  min-width: 60px;
+  text-align: center;
+}
+
+.mode-controls {
+  flex-direction: row;
+  justify-content: space-around;
+}
+
+.mode-chip {
+  padding: 8px 16px;
+  background-color: #333333;
+  border-radius: 16px;
+  border: 1px solid #444444;
+}
+
+.mode-chip.selected {
+  background-color: #ff6b35;
+  border-color: #ff8a50;
+}
+
+.chip-text {
+  font-size: 14px;
+  color: #ffffff;
+}
+
+.button-text {
+  font-size: 18px;
+  color: #ffffff;
+  font-weight: 600;
+}
+</style>

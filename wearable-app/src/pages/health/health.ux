@@ -1,0 +1,550 @@
+<template>
+  <div class="health-page">
+    <!-- 标题栏 -->
+    <div class="header">
+      <div class="back-btn" onclick="goBack">
+        <text class="back-icon">‹</text>
+      </div>
+      <text class="title">健康监测</text>
+    </div>
+
+    <!-- 健康状态概览 -->
+    <div class="health-overview">
+      <div class="status-card">
+        <text class="status-title">今日状态</text>
+        <div class="status-info">
+          <div class="status-item">
+            <text class="status-label">久坐时间</text>
+            <text class="status-value">{{ sittingTime }}分钟</text>
+          </div>
+          <div class="status-item">
+            <text class="status-label">洗手次数</text>
+            <text class="status-value">{{ handWashCount }}次</text>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 久坐提醒设置 -->
+    <div class="setting-section">
+      <div class="section-header">
+        <text class="section-title">久坐提醒</text>
+        <switch class="setting-switch" checked="{{ sittingReminder.enabled }}" 
+                onchange="toggleSittingReminder"></switch>
+      </div>
+      
+      <div class="setting-content" if="{{ sittingReminder.enabled }}">
+        <div class="setting-row">
+          <text class="setting-label">提醒间隔</text>
+          <div class="time-selector">
+            <div class="time-btn {{ sittingReminder.interval === 30 ? 'active' : '' }}" 
+                 onclick="setSittingInterval(30)">
+              <text class="time-text">30分钟</text>
+            </div>
+            <div class="time-btn {{ sittingReminder.interval === 60 ? 'active' : '' }}" 
+                 onclick="setSittingInterval(60)">
+              <text class="time-text">60分钟</text>
+            </div>
+            <div class="time-btn {{ sittingReminder.interval === 90 ? 'active' : '' }}" 
+                 onclick="setSittingInterval(90)">
+              <text class="time-text">90分钟</text>
+            </div>
+          </div>
+        </div>
+        
+        <div class="setting-row">
+          <text class="setting-label">震动强度</text>
+          <slider class="vibration-slider" min="1" max="5" value="{{ sittingReminder.vibrationLevel }}"
+                  onchange="setSittingVibration"></slider>
+          <text class="vibration-level">{{ sittingReminder.vibrationLevel }}</text>
+        </div>
+      </div>
+    </div>
+
+    <!-- 洗手提醒设置 -->
+    <div class="setting-section">
+      <div class="section-header">
+        <text class="section-title">洗手提醒</text>
+        <switch class="setting-switch" checked="{{ handWashReminder.enabled }}" 
+                onchange="toggleHandWashReminder"></switch>
+      </div>
+      
+      <div class="setting-content" if="{{ handWashReminder.enabled }}">
+        <div class="setting-row">
+          <text class="setting-label">提醒频率</text>
+          <div class="frequency-selector">
+            <div class="freq-btn {{ handWashReminder.frequency === 'meal' ? 'active' : '' }}" 
+                 onclick="setHandWashFrequency('meal')">
+              <text class="freq-text">餐前餐后</text>
+            </div>
+            <div class="freq-btn {{ handWashReminder.frequency === 'hourly' ? 'active' : '' }}" 
+                 onclick="setHandWashFrequency('hourly')">
+              <text class="freq-text">每小时</text>
+            </div>
+          </div>
+        </div>
+        
+        <div class="setting-row">
+          <text class="setting-label">震动模式</text>
+          <div class="vibration-pattern">
+            <div class="pattern-btn {{ handWashReminder.pattern === 'short' ? 'active' : '' }}" 
+                 onclick="setHandWashPattern('short')">
+              <text class="pattern-text">短震</text>
+            </div>
+            <div class="pattern-btn {{ handWashReminder.pattern === 'long' ? 'active' : '' }}" 
+                 onclick="setHandWashPattern('long')">
+              <text class="pattern-text">长震</text>
+            </div>
+            <div class="pattern-btn {{ handWashReminder.pattern === 'pulse' ? 'active' : '' }}" 
+                 onclick="setHandWashPattern('pulse')">
+              <text class="pattern-text">脉冲</text>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 测试按钮 -->
+    <div class="test-section">
+      <div class="test-btn" onclick="testSittingReminder">
+        <text class="test-text">测试久坐提醒</text>
+      </div>
+      <div class="test-btn" onclick="testHandWashReminder">
+        <text class="test-text">测试洗手提醒</text>
+      </div>
+    </div>
+
+    <!-- 提醒历史 -->
+    <div class="history-section">
+      <text class="history-title">今日提醒记录</text>
+      <list class="reminder-list">
+        <list-item type="default" class="reminder-item" for="{{ reminderHistory }}">
+          <div class="reminder-info">
+            <text class="reminder-type">{{ $item.type === 'sitting' ? '久坐提醒' : '洗手提醒' }}</text>
+            <text class="reminder-time">{{ $item.time }}</text>
+          </div>
+          <text class="reminder-status {{ $item.completed ? 'completed' : 'pending' }}">
+            {{ $item.completed ? '已完成' : '待处理' }}
+          </text>
+        </list-item>
+      </list>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from "@system.router"
+import vibrator from "@system.vibrator"
+
+export default {
+  private: {
+    sittingTime: 45,
+    handWashCount: 3,
+    sittingReminder: {
+      enabled: true,
+      interval: 60,
+      vibrationLevel: 3
+    },
+    handWashReminder: {
+      enabled: true,
+      frequency: 'meal',
+      pattern: 'short'
+    },
+    reminderHistory: [
+      { type: 'sitting', time: '14:30', completed: true },
+      { type: 'handwash', time: '12:00', completed: true },
+      { type: 'sitting', time: '10:30', completed: false }
+    ],
+    sittingTimer: null,
+    handWashTimer: null
+  },
+
+  onInit() {
+    this.startHealthMonitoring()
+  },
+
+  onDestroy() {
+    this.stopHealthMonitoring()
+  },
+
+  goBack() {
+    router.back()
+  },
+
+  toggleSittingReminder(e) {
+    this.sittingReminder.enabled = e.checked
+    if (e.checked) {
+      this.startSittingMonitoring()
+    } else {
+      this.stopSittingMonitoring()
+    }
+  },
+
+  setSittingInterval(interval) {
+    this.sittingReminder.interval = interval
+    if (this.sittingReminder.enabled) {
+      this.restartSittingMonitoring()
+    }
+  },
+
+  setSittingVibration(e) {
+    this.sittingReminder.vibrationLevel = e.progress
+  },
+
+  toggleHandWashReminder(e) {
+    this.handWashReminder.enabled = e.checked
+    if (e.checked) {
+      this.startHandWashMonitoring()
+    } else {
+      this.stopHandWashMonitoring()
+    }
+  },
+
+  setHandWashFrequency(frequency) {
+    this.handWashReminder.frequency = frequency
+    if (this.handWashReminder.enabled) {
+      this.restartHandWashMonitoring()
+    }
+  },
+
+  setHandWashPattern(pattern) {
+    this.handWashReminder.pattern = pattern
+  },
+
+  startHealthMonitoring() {
+    if (this.sittingReminder.enabled) {
+      this.startSittingMonitoring()
+    }
+    if (this.handWashReminder.enabled) {
+      this.startHandWashMonitoring()
+    }
+  },
+
+  stopHealthMonitoring() {
+    this.stopSittingMonitoring()
+    this.stopHandWashMonitoring()
+  },
+
+  startSittingMonitoring() {
+    this.stopSittingMonitoring()
+    const intervalMs = this.sittingReminder.interval * 60 * 1000
+    this.sittingTimer = setInterval(() => {
+      this.triggerSittingReminder()
+    }, intervalMs)
+  },
+
+  stopSittingMonitoring() {
+    if (this.sittingTimer) {
+      clearInterval(this.sittingTimer)
+      this.sittingTimer = null
+    }
+  },
+
+  restartSittingMonitoring() {
+    this.stopSittingMonitoring()
+    this.startSittingMonitoring()
+  },
+
+  startHandWashMonitoring() {
+    this.stopHandWashMonitoring()
+    const intervalMs = this.handWashReminder.frequency === 'hourly' ? 60 * 60 * 1000 : 4 * 60 * 60 * 1000
+    this.handWashTimer = setInterval(() => {
+      this.triggerHandWashReminder()
+    }, intervalMs)
+  },
+
+  stopHandWashMonitoring() {
+    if (this.handWashTimer) {
+      clearInterval(this.handWashTimer)
+      this.handWashTimer = null
+    }
+  },
+
+  restartHandWashMonitoring() {
+    this.stopHandWashMonitoring()
+    this.startHandWashMonitoring()
+  },
+
+  triggerSittingReminder() {
+    const vibrationPattern = this.getVibrationPattern('sitting')
+    vibrator.vibrate({
+      mode: vibrationPattern
+    })
+    
+    this.addReminderHistory('sitting')
+    console.log('久坐提醒触发')
+  },
+
+  triggerHandWashReminder() {
+    const vibrationPattern = this.getVibrationPattern('handwash')
+    vibrator.vibrate({
+      mode: vibrationPattern
+    })
+    
+    this.addReminderHistory('handwash')
+    console.log('洗手提醒触发')
+  },
+
+  getVibrationPattern(type) {
+    if (type === 'sitting') {
+      const level = this.sittingReminder.vibrationLevel
+      return level * 200 // 震动时长与强度成正比
+    } else {
+      const pattern = this.handWashReminder.pattern
+      switch (pattern) {
+        case 'short': return 200
+        case 'long': return 800
+        case 'pulse': return [200, 100, 200, 100, 200]
+        default: return 200
+      }
+    }
+  },
+
+  testSittingReminder() {
+    this.triggerSittingReminder()
+  },
+
+  testHandWashReminder() {
+    this.triggerHandWashReminder()
+  },
+
+  addReminderHistory(type) {
+    const now = new Date()
+    const timeStr = now.getHours().toString().padStart(2, '0') + ':' + 
+                   now.getMinutes().toString().padStart(2, '0')
+    
+    this.reminderHistory.unshift({
+      type: type,
+      time: timeStr,
+      completed: false
+    })
+    
+    // 保持历史记录不超过10条
+    if (this.reminderHistory.length > 10) {
+      this.reminderHistory.pop()
+    }
+  }
+}
+</script>
+
+<style>
+.health-page {
+  width: 100%;
+  height: 100%;
+  background-color: #000000;
+  color: #ffffff;
+  padding: 20px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 30px;
+}
+
+.back-btn {
+  width: 40px;
+  height: 40px;
+  justify-content: center;
+  align-items: center;
+  margin-right: 10px;
+}
+
+.back-icon {
+  font-size: 24px;
+  color: #ffffff;
+}
+
+.title {
+  font-size: 20px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.health-overview {
+  margin-bottom: 30px;
+}
+
+.status-card {
+  background-color: #1a1a1a;
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.status-title {
+  font-size: 16px;
+  color: #ffffff;
+  margin-bottom: 15px;
+}
+
+.status-info {
+  display: flex;
+  justify-content: space-between;
+}
+
+.status-item {
+  flex-direction: column;
+  align-items: center;
+}
+
+.status-label {
+  font-size: 12px;
+  color: #888888;
+  margin-bottom: 5px;
+}
+
+.status-value {
+  font-size: 18px;
+  font-weight: bold;
+  color: #38a169;
+}
+
+.setting-section {
+  margin-bottom: 25px;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.section-title {
+  font-size: 16px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.setting-switch {
+  width: 50px;
+  height: 30px;
+}
+
+.setting-content {
+  background-color: #1a1a1a;
+  border-radius: 8px;
+  padding: 15px;
+}
+
+.setting-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.setting-label {
+  font-size: 14px;
+  color: #ffffff;
+}
+
+.time-selector, .frequency-selector, .vibration-pattern {
+  display: flex;
+  gap: 8px;
+}
+
+.time-btn, .freq-btn, .pattern-btn {
+  padding: 8px 12px;
+  background-color: #333333;
+  border-radius: 6px;
+  border: 1px solid #555555;
+}
+
+.time-btn.active, .freq-btn.active, .pattern-btn.active {
+  background-color: #38a169;
+  border-color: #38a169;
+}
+
+.time-text, .freq-text, .pattern-text {
+  font-size: 12px;
+  color: #ffffff;
+}
+
+.vibration-slider {
+  width: 120px;
+  height: 20px;
+}
+
+.vibration-level {
+  font-size: 14px;
+  color: #ffffff;
+  margin-left: 10px;
+}
+
+.test-section {
+  display: flex;
+  gap: 15px;
+  margin-bottom: 30px;
+}
+
+.test-btn {
+  flex: 1;
+  height: 40px;
+  background-color: #dd6b20;
+  border-radius: 8px;
+  justify-content: center;
+  align-items: center;
+}
+
+.test-text {
+  font-size: 14px;
+  color: #ffffff;
+}
+
+.history-section {
+  margin-top: 20px;
+}
+
+.history-title {
+  font-size: 16px;
+  font-weight: bold;
+  color: #ffffff;
+  margin-bottom: 15px;
+}
+
+.reminder-list {
+  max-height: 200px;
+}
+
+.reminder-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px;
+  background-color: #1a1a1a;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+
+.reminder-info {
+  flex-direction: column;
+}
+
+.reminder-type {
+  font-size: 14px;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+
+.reminder-time {
+  font-size: 12px;
+  color: #888888;
+}
+
+.reminder-status {
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.reminder-status.completed {
+  background-color: #38a169;
+  color: #ffffff;
+}
+
+.reminder-status.pending {
+  background-color: #dd6b20;
+  color: #ffffff;
+}
+</style>
