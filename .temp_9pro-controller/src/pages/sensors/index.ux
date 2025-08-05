@@ -1,0 +1,389 @@
+var $app_style$ = ['pages/sensors/index.style.bin', 0]
+var $app_script$ = function __scriptModule__(module, exports, $app_require$) {	"use strict";
+
+Object.defineProperty(exports, "__esModule", {
+  value: true
+});
+exports.default = void 0;
+var _system = _interopRequireDefault($app_require$("@app-module/system.router"));
+var _system2 = _interopRequireDefault($app_require$("@app-module/system.prompt"));
+var _system3 = _interopRequireDefault($app_require$("@app-module/system.vibrator"));
+var _bluetoothService = _interopRequireDefault(require("../../common/bluetooth-service"));
+function _interopRequireDefault(e) { return e && e.__esModule ? e : { default: e }; }
+var _default = exports.default = {
+  private: {
+    connectionStatus: false,
+    accelerometerData: null,
+    gyroscopeData: null,
+    heartRateData: null,
+    batteryLevel: 85,
+    transmissionStats: {
+      packetsSent: 0,
+      dataRate: 10
+    },
+    lastUpdateTime: "--:--",
+    updateInterval: null
+  },
+  onInit() {
+    this.initializeBluetoothService();
+  },
+  onReady() {
+    this.startDataUpdates();
+  },
+  onDestroy() {
+    this.stopDataUpdates();
+  },
+  /**
+   * 初始化蓝牙服务
+   */
+  initializeBluetoothService() {
+    try {
+      // 设置蓝牙服务回调
+      _bluetoothService.default.setCallback('onConnected', device => {
+        this.connectionStatus = true;
+        this.showToast('设备已连接: ' + device.deviceId);
+      });
+      _bluetoothService.default.setCallback('onDisconnected', device => {
+        this.connectionStatus = false;
+        this.showToast('设备已断开连接');
+      });
+      _bluetoothService.default.setCallback('onDataSent', packet => {
+        this.updateSensorData(packet);
+        this.transmissionStats.packetsSent++;
+        this.updateLastUpdateTime();
+      });
+      _bluetoothService.default.setCallback('onError', error => {
+        this.showToast('蓝牙错误: ' + error.message);
+      });
+      console.log('蓝牙服务回调设置完成');
+    } catch (error) {
+      console.error('初始化蓝牙服务失败:', error);
+    }
+  },
+  /**
+   * 开始数据更新
+   */
+  startDataUpdates() {
+    this.updateInterval = setInterval(() => {
+      this.updateDisplayData();
+    }, 1000); // 每秒更新一次显示
+  },
+  /**
+   * 停止数据更新
+   */
+  stopDataUpdates() {
+    if (this.updateInterval) {
+      clearInterval(this.updateInterval);
+      this.updateInterval = null;
+    }
+  },
+  /**
+   * 更新显示数据
+   */
+  updateDisplayData() {
+    try {
+      var _status$sensorConfig;
+      const status = _bluetoothService.default.getStatus();
+      this.connectionStatus = status.isConnected;
+
+      // 获取最新传感器数据
+      this.accelerometerData = this.getLatestSensorData('accelerometer');
+      this.gyroscopeData = this.getLatestSensorData('gyroscope');
+      this.heartRateData = this.getLatestSensorData('heartRate');
+
+      // 更新电池电量
+      this.batteryLevel = _bluetoothService.default.getBatteryLevel();
+
+      // 更新传输统计
+      this.transmissionStats.dataRate = ((_status$sensorConfig = status.sensorConfig) === null || _status$sensorConfig === void 0 ? void 0 : _status$sensorConfig.dataTransmissionRate) || 10;
+    } catch (error) {
+      console.error('更新显示数据失败:', error);
+    }
+  },
+  /**
+   * 获取最新传感器数据
+   */
+  getLatestSensorData(type) {
+    try {
+      switch (type) {
+        case 'accelerometer':
+          return _bluetoothService.default.getLatestAccelerometerData();
+        case 'gyroscope':
+          return _bluetoothService.default.getLatestGyroscopeData();
+        case 'heartRate':
+          return _bluetoothService.default.getLatestHeartRateData();
+        default:
+          return null;
+      }
+    } catch (error) {
+      console.error(`获取${type}数据失败:`, error);
+      return null;
+    }
+  },
+  /**
+   * 更新传感器数据
+   */
+  updateSensorData(packet) {
+    try {
+      if (packet.accelerometer) {
+        this.accelerometerData = packet.accelerometer;
+      }
+      if (packet.gyroscope) {
+        this.gyroscopeData = packet.gyroscope;
+      }
+      if (packet.heartRate) {
+        this.heartRateData = packet.heartRate;
+      }
+      if (packet.batteryLevel !== undefined) {
+        this.batteryLevel = packet.batteryLevel;
+      }
+    } catch (error) {
+      console.error('更新传感器数据失败:', error);
+    }
+  },
+  /**
+   * 更新最后更新时间
+   */
+  updateLastUpdateTime() {
+    const now = new Date();
+    const hours = now.getHours().toString().padStart(2, '0');
+    const minutes = now.getMinutes().toString().padStart(2, '0');
+    const seconds = now.getSeconds().toString().padStart(2, '0');
+    this.lastUpdateTime = `${hours}:${minutes}:${seconds}`;
+  },
+  /**
+   * 切换连接状态
+   */
+  toggleConnection() {
+    _system3.default.vibrate({
+      mode: "short"
+    });
+    try {
+      if (this.connectionStatus) {
+        // 断开连接
+        this.disconnectDevice();
+      } else {
+        // 开始连接
+        this.startConnection();
+      }
+    } catch (error) {
+      this.showToast('操作失败: ' + error.message);
+    }
+  },
+  /**
+   * 开始连接
+   */
+  startConnection() {
+    try {
+      this.showToast('正在启动蓝牙广播...');
+
+      // 启动蓝牙广播
+      _bluetoothService.default.startAdvertising();
+
+      // 模拟连接过程
+      setTimeout(() => {
+        // 模拟设备连接
+        const mockDevice = {
+          deviceId: 'ASTROBOX-PC-001',
+          name: 'AstroBox电脑端'
+        };
+        _bluetoothService.default.onDeviceConnected(mockDevice);
+      }, 3000);
+    } catch (error) {
+      console.error('启动连接失败:', error);
+      this.showToast('启动连接失败');
+    }
+  },
+  /**
+   * 断开设备
+   */
+  disconnectDevice() {
+    try {
+      this.showToast('正在断开连接...');
+
+      // 模拟断开连接
+      setTimeout(() => {
+        const mockDevice = {
+          deviceId: 'ASTROBOX-PC-001'
+        };
+        _bluetoothService.default.onDeviceDisconnected(mockDevice);
+      }, 1000);
+    } catch (error) {
+      console.error('断开连接失败:', error);
+      this.showToast('断开连接失败');
+    }
+  },
+  /**
+   * 打开设置
+   */
+  openSettings() {
+    _system3.default.vibrate({
+      mode: "short"
+    });
+    _system2.default.showDialog({
+      title: "传感器设置",
+      message: "传感器配置选项：\n\n• 采样率: 50Hz\n• 传输频率: 10Hz\n• 数据压缩: 关闭\n• 自动重连: 开启",
+      buttons: [{
+        text: "修改设置",
+        color: "#2196F3"
+      }, {
+        text: "取消",
+        color: "#666"
+      }],
+      success: data => {
+        if (data.index === 0) {
+          this.showConfigDialog();
+        }
+      }
+    });
+  },
+  /**
+   * 显示配置对话框
+   */
+  showConfigDialog() {
+    _system2.default.showDialog({
+      title: "配置选项",
+      message: "请选择要修改的配置项：",
+      buttons: [{
+        text: "采样率设置",
+        color: "#4CAF50"
+      }, {
+        text: "传输设置",
+        color: "#FF9800"
+      }, {
+        text: "取消",
+        color: "#666"
+      }],
+      success: data => {
+        if (data.index === 0) {
+          this.showToast('采样率设置功能开发中...');
+        } else if (data.index === 1) {
+          this.showToast('传输设置功能开发中...');
+        }
+      }
+    });
+  },
+  /**
+   * 显示提示信息
+   */
+  showToast(message) {
+    _system2.default.showToast({
+      message: message,
+      duration: 2000
+    });
+  },
+  /**
+   * 返回上一页
+   */
+  goBack() {
+    _system.default.back();
+  }
+};
+
+
+  const moduleOwn = exports.default || module.exports
+  const accessors = ['public', 'protected', 'private']
+
+  if (moduleOwn.data && accessors.some(function (acc) { return moduleOwn[acc] })) {
+    throw new Error('页面VM对象中的属性data不可与"' + accessors.join(',') + '"同时存在，请使用private替换data名称')
+  }
+  else if (!moduleOwn.data) {
+    moduleOwn.data = {}
+    moduleOwn._descriptor = {}
+    accessors.forEach(function (acc) {
+      const accType = typeof moduleOwn[acc]
+      if (accType === 'object') {
+        moduleOwn.data = Object.assign(moduleOwn.data, moduleOwn[acc])
+        for (const name in moduleOwn[acc]) {
+          moduleOwn._descriptor[name] = { access: acc }
+        }
+      }
+      else if (accType === 'function') {
+        console.warn('页面VM对象中的属性' + acc + '的值不能是函数，请使用对象')
+      }
+    })
+  }
+
+}
+var $app_template$ = function (vm) {
+      const _vm_ = vm || this
+      return aiot.__cv__(
+        "pages/sensors/index.template.bin",
+        0,
+        {
+          __vm__:_vm_,
+          __func__:[
+            function() { return _vm_.connectionStatus?"\u5DF2\u8FDE\u63A5":"\u672A\u8FDE\u63A5" },
+function() { 
+          const $classValue$ = ("status-indicator " + (_vm_.connectionStatus?"connected":"disconnected"))
+          if(typeof $classValue$ === 'string'){
+            return $classValue$.split(' ').map(item=>item.trim()).filter(Boolean)
+          }
+          return $classValue$;
+        },
+function() { 
+          const $classValue$ = ("sensor-status " + (_vm_.accelerometerData?"active":"inactive"))
+          if(typeof $classValue$ === 'string'){
+            return $classValue$.split(' ').map(item=>item.trim()).filter(Boolean)
+          }
+          return $classValue$;
+        },
+function() { return _vm_.accelerometerData?"\u6D3B\u8DC3":"\u975E\u6D3B\u8DC3" },
+function(){ return (_vm_.accelerometerData); },
+function() { return (_vm_.accelerometerData.acceleration.x.toFixed(2)) + " m/s²" },
+function() { return (_vm_.accelerometerData.acceleration.y.toFixed(2)) + " m/s²" },
+function() { return (_vm_.accelerometerData.acceleration.z.toFixed(2)) + " m/s²" },
+function() { return (_vm_.accelerometerData.magnitude.toFixed(2)) + " m/s²" },
+function() { 
+          const $classValue$ = ("sensor-status " + (_vm_.gyroscopeData?"active":"inactive"))
+          if(typeof $classValue$ === 'string'){
+            return $classValue$.split(' ').map(item=>item.trim()).filter(Boolean)
+          }
+          return $classValue$;
+        },
+function() { return _vm_.gyroscopeData?"\u6D3B\u8DC3":"\u975E\u6D3B\u8DC3" },
+function(){ return (_vm_.gyroscopeData); },
+function() { return (_vm_.gyroscopeData.angularVelocity.x.toFixed(2)) + " rad/s" },
+function() { return (_vm_.gyroscopeData.angularVelocity.y.toFixed(2)) + " rad/s" },
+function() { return (_vm_.gyroscopeData.angularVelocity.z.toFixed(2)) + " rad/s" },
+function() { 
+          const $classValue$ = ("sensor-status " + (_vm_.heartRateData?"active":"inactive"))
+          if(typeof $classValue$ === 'string'){
+            return $classValue$.split(' ').map(item=>item.trim()).filter(Boolean)
+          }
+          return $classValue$;
+        },
+function() { return _vm_.heartRateData?"\u6D3B\u8DC3":"\u975E\u6D3B\u8DC3" },
+function(){ return (_vm_.heartRateData); },
+function() { return (_vm_.heartRateData.bpm) + " BPM" },
+function() { return ((_vm_.heartRateData.confidence*100).toFixed(1)) + "%" },
+function() { return _vm_.heartRateData.quality },
+function() { return (_vm_.batteryLevel) + "%" },
+function() {
+        return global.$translateStyle$("width: " + (_vm_.batteryLevel) + "%;")
+      },
+function() { return _vm_.transmissionStats.packetsSent },
+function() { return (_vm_.transmissionStats.dataRate) + " Hz" },
+function() { return _vm_.lastUpdateTime },
+function() { return _vm_.connectionStatus?"\u65AD\u5F00\u8FDE\u63A5":"\u5F00\u59CB\u8FDE\u63A5" },
+function() { 
+          const $classValue$ = ("button " + (_vm_.connectionStatus?"disconnect":"connect"))
+          if(typeof $classValue$ === 'string'){
+            return $classValue$.split(' ').map(item=>item.trim()).filter(Boolean)
+          }
+          return $classValue$;
+        },
+function(evt) { return _vm_.toggleConnection(evt) },
+function(evt) { return _vm_.openSettings(evt) }
+          ],
+          __optsArr__:[
+            ,
+          ]
+        }
+      )
+    }
+$app_exports$['entry'] = function ($app_exports$) {
+$app_script$({}, $app_exports$, $app_require$);
+$app_exports$.default.template = $app_template$;
+$app_exports$.default.style = $app_style$;
+}

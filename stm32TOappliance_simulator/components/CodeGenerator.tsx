@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Download, Copy, Eye, Code, FileText, Settings } from 'lucide-react';
+import { Download, Copy, Code, FileText } from 'lucide-react';
 
 interface Device {
   id: string;
-  type: 'light' | 'air_conditioner' | 'fan' | 'tv' | 'sensor';
+  type: 'light' | 'air_conditioner' | 'fan' | 'tv' | 'sensor' | 'door' | 'window' | 'camera' | 'outlet';
   name: string;
   roomId: string;
   x: number;
@@ -47,7 +47,10 @@ const STM32_PINS = {
   sensor: ['PC4', 'PC5', 'PC6', 'PC7'],
 };
 
-export const CodeGenerator: React.FC<CodeGeneratorProps> = ({ devices, rooms }) => {
+export const CodeGenerator: React.FC<CodeGeneratorProps> = ({
+  devices,
+  rooms,
+}) => {
   const [selectedFile, setSelectedFile] = useState<CodeFileType>('main');
   const [codeFiles, setCodeFiles] = useState<CodeFile[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -59,7 +62,7 @@ export const CodeGenerator: React.FC<CodeGeneratorProps> = ({ devices, rooms }) 
 
   const generateCodeFiles = () => {
     setIsGenerating(true);
-    
+
     const files: CodeFile[] = [
       {
         name: 'main.c',
@@ -92,18 +95,20 @@ export const CodeGenerator: React.FC<CodeGeneratorProps> = ({ devices, rooms }) 
         description: '编译配置文件',
       },
     ];
-    
+
     setCodeFiles(files);
     setIsGenerating(false);
   };
 
   const generateMainCode = () => {
-    const deviceInits = devices.map((device, index) => {
-      const pinCategory = device.type as keyof typeof STM32_PINS;
-      const pins = STM32_PINS[pinCategory];
-      const pin = pins[index % pins.length];
-      return `  init_${device.type}_${device.id.replace(/[^a-zA-Z0-9]/g, '_')}(${pin}_PORT, ${pin}_PIN);`;
-    }).join('\n');
+    const deviceInits = devices
+      .map((device, index) => {
+        const pinCategory = device.type as keyof typeof STM32_PINS;
+        const pins = STM32_PINS[pinCategory];
+        const pin = pins[index % pins.length];
+        return `  init_${device.type}_${device.id.replace(/[^a-zA-Z0-9]/g, '_')}(${pin}_PORT, ${pin}_PIN);`;
+      })
+      .join('\n');
 
     return `/*
  * STM32 Smart Home Control System
@@ -225,17 +230,19 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOC_CLK_ENABLE();
   __HAL_RCC_GPIOD_CLK_ENABLE();
 
-${devices.map((device, index) => {
-  const pinCategory = device.type as keyof typeof STM32_PINS;
-  const pins = STM32_PINS[pinCategory];
-  const pin = pins[index % pins.length];
-  return `  /* ${device.name} - ${pin} */
+${devices
+  .map((device, index) => {
+    const pinCategory = device.type as keyof typeof STM32_PINS;
+    const pins = STM32_PINS[pinCategory];
+    const pin = pins[index % pins.length];
+    return `  /* ${device.name} - ${pin} */
   GPIO_InitStruct.Pin = ${pin}_PIN;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(${pin}_PORT, &GPIO_InitStruct);`;
-}).join('\n\n')}
+  })
+  .join('\n\n')}
 }
 
 /**
@@ -305,19 +312,21 @@ void assert_failed(uint8_t *file, uint32_t line)
   };
 
   const generateConfigHeader = () => {
-    const pinDefines = devices.map((device, index) => {
-      const pinCategory = device.type as keyof typeof STM32_PINS;
-      const pins = STM32_PINS[pinCategory];
-      const pin = pins[index % pins.length];
-      const portLetter = pin.charAt(1);
-      const pinNumber = pin.slice(2);
-      
-      return `/* ${device.name} (${rooms.find(r => r.id === device.roomId)?.name || 'Unknown Room'}) */
+    const pinDefines = devices
+      .map((device, index) => {
+        const pinCategory = device.type as keyof typeof STM32_PINS;
+        const pins = STM32_PINS[pinCategory];
+        const pin = pins[index % pins.length];
+        const portLetter = pin.charAt(1);
+        const pinNumber = pin.slice(2);
+
+        return `/* ${device.name} (${rooms.find((r) => r.id === device.roomId)?.name || 'Unknown Room'}) */
 #define ${pin}_PIN                   GPIO_PIN_${pinNumber}
 #define ${pin}_PORT                  GPIO${portLetter}
 #define ${device.id.replace(/[^a-zA-Z0-9]/g, '_').toUpperCase()}_PIN    ${pin}_PIN
 #define ${device.id.replace(/[^a-zA-Z0-9]/g, '_').toUpperCase()}_PORT   ${pin}_PORT`;
-    }).join('\n\n');
+      })
+      .join('\n\n');
 
     return `/*
  * Device Configuration Header
@@ -543,13 +552,14 @@ uint8_t MQTT_IsConnected(void)
 
 /* Device and Room Arrays */
 device_t devices[TOTAL_DEVICES] = {
-${devices.map((device, index) => {
-  const pinCategory = device.type as keyof typeof STM32_PINS;
-  const pins = STM32_PINS[pinCategory];
-  const pin = pins[index % pins.length];
-  const room = rooms.find(r => r.id === device.roomId);
-  
-  return `  {
+${devices
+  .map((device, index) => {
+    const pinCategory = device.type as keyof typeof STM32_PINS;
+    const pins = STM32_PINS[pinCategory];
+    const pin = pins[index % pins.length];
+    rooms.find((r) => r.id === device.roomId);
+
+    return `  {
     .id = "${device.id}",
     .name = "${device.name}",
     .room_id = "${device.roomId}",
@@ -558,18 +568,21 @@ ${devices.map((device, index) => {
     .pin = ${pin}_PIN,
     .status = 0
   }`;
-}).join(',\n')}
+  })
+  .join(',\n')}
 };
 
 room_t rooms[TOTAL_ROOMS] = {
-${rooms.map(room => {
-  const deviceCount = devices.filter(d => d.roomId === room.id).length;
-  return `  {
+${rooms
+  .map((room) => {
+    const deviceCount = devices.filter((d) => d.roomId === room.id).length;
+    return `  {
     .id = "${room.id}",
     .name = "${room.name}",
     .device_count = ${deviceCount}
   }`;
-}).join(',\n')}
+  })
+  .join(',\n')}
 };
 
 /**
@@ -813,7 +826,7 @@ flash: $(BUILD_DIR)/$(TARGET).bin
   };
 
   const handleCopyCode = async () => {
-    const currentFile = codeFiles.find(file => file.type === selectedFile);
+    const currentFile = codeFiles.find((file) => file.type === selectedFile);
     if (currentFile) {
       try {
         await navigator.clipboard.writeText(currentFile.content);
@@ -826,7 +839,7 @@ flash: $(BUILD_DIR)/$(TARGET).bin
   };
 
   const handleDownloadAll = () => {
-    codeFiles.forEach(file => {
+    codeFiles.forEach((file) => {
       const blob = new Blob([file.content], { type: 'text/plain' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -839,14 +852,16 @@ flash: $(BUILD_DIR)/$(TARGET).bin
     });
   };
 
-  const currentFile = codeFiles.find(file => file.type === selectedFile);
+  const currentFile = codeFiles.find((file) => file.type === selectedFile);
 
   return (
     <div className="h-full flex bg-white">
       {/* 左侧：文件列表 */}
       <div className="w-1/4 border-r border-gray-200 flex flex-col">
         <div className="p-4 border-b border-gray-200 bg-gray-50">
-          <h2 className="text-lg font-semibold text-gray-800 mb-4">代码生成器</h2>
+          <h2 className="text-lg font-semibold text-gray-800 mb-4">
+            代码生成器
+          </h2>
           <div className="flex space-x-2">
             <button
               onClick={generateCodeFiles}
@@ -865,27 +880,31 @@ flash: $(BUILD_DIR)/$(TARGET).bin
             </button>
           </div>
         </div>
-        
+
         <div className="flex-1 overflow-y-auto">
-          {codeFiles.map(file => (
+          {codeFiles.map((file) => (
             <button
               key={file.type}
               onClick={() => setSelectedFile(file.type)}
               className={`w-full p-4 text-left border-b border-gray-100 hover:bg-gray-50 transition-colors ${
-                selectedFile === file.type ? 'bg-blue-50 border-l-4 border-l-blue-500' : ''
+                selectedFile === file.type
+                  ? 'bg-blue-50 border-l-4 border-l-blue-500'
+                  : ''
               }`}
             >
               <div className="flex items-center space-x-3">
                 <FileText className="w-5 h-5 text-gray-500" />
                 <div>
                   <div className="font-medium text-gray-800">{file.name}</div>
-                  <div className="text-sm text-gray-600">{file.description}</div>
+                  <div className="text-sm text-gray-600">
+                    {file.description}
+                  </div>
                 </div>
               </div>
             </button>
           ))}
         </div>
-        
+
         {/* 统计信息 */}
         <div className="p-4 border-t border-gray-200 bg-gray-50">
           <div className="text-sm text-gray-600 space-y-1">
@@ -904,8 +923,12 @@ flash: $(BUILD_DIR)/$(TARGET).bin
             <div className="p-4 border-b border-gray-200 bg-gray-50">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-lg font-semibold text-gray-800">{currentFile.name}</h3>
-                  <p className="text-sm text-gray-600">{currentFile.description}</p>
+                  <h3 className="text-lg font-semibold text-gray-800">
+                    {currentFile.name}
+                  </h3>
+                  <p className="text-sm text-gray-600">
+                    {currentFile.description}
+                  </p>
                 </div>
                 <div className="flex space-x-2">
                   <button
@@ -921,7 +944,9 @@ flash: $(BUILD_DIR)/$(TARGET).bin
                   </button>
                   <button
                     onClick={() => {
-                      const blob = new Blob([currentFile.content], { type: 'text/plain' });
+                      const blob = new Blob([currentFile.content], {
+                        type: 'text/plain',
+                      });
                       const url = URL.createObjectURL(blob);
                       const a = document.createElement('a');
                       a.href = url;

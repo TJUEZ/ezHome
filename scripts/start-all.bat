@@ -1,3 +1,0 @@
-@echo off
-echo Starting Smart Home Realtime Sync...
-call %~dp0\start-all-services.bat

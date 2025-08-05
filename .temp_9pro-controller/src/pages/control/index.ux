@@ -1,0 +1,267 @@
+var $app_style$ = ['pages/control/index.style.bin', 0]
+var $app_script$ = function __scriptModule__(module, exports, $app_require$) {	"use strict";
+
+Object.defineProperty(exports, "__esModule", {
+  value: true
+});
+exports.default = void 0;
+var _system = _interopRequireDefault($app_require$("@app-module/system.router"));
+var _system2 = _interopRequireDefault($app_require$("@app-module/system.storage"));
+var _system3 = _interopRequireDefault($app_require$("@app-module/system.prompt"));
+var _system4 = _interopRequireDefault($app_require$("@app-module/system.vibrator"));
+function _interopRequireDefault(e) { return e && e.__esModule ? e : { default: e }; }
+var _default = exports.default = {
+  private: {
+    deviceName: "设备",
+    deviceIcon: "💡",
+    deviceType: "light",
+    deviceOn: false,
+    brightness: 80,
+    temperature: 24,
+    volume: 50,
+    timerMinutes: 0,
+    timerOptions: [0, 15, 30, 60, 120]
+  },
+  onInit() {
+    // 从路由参数获取设备信息
+    const params = this.$app.$def.dataApp.params || {};
+    this.deviceName = params.name || "设备";
+    this.deviceIcon = params.icon || "💡";
+    this.deviceType = params.type || "light";
+    this.deviceOn = params.on || false;
+  },
+  onReady() {
+    this.loadDeviceSettings();
+  },
+  handleSwipe(e) {
+    if (e.direction === "right") {
+      _system4.default.vibrate({
+        mode: "short"
+      });
+      this.goBack();
+    }
+  },
+  loadDeviceSettings() {
+    const deviceKey = `device_${this.deviceName}`;
+    _system2.default.get({
+      key: deviceKey,
+      default: "{}",
+      success: data => {
+        try {
+          const settings = JSON.parse(data);
+          this.brightness = settings.brightness || 80;
+          this.temperature = settings.temperature || 24;
+          this.volume = settings.volume || 50;
+          this.timerMinutes = settings.timerMinutes || 0;
+        } catch (e) {
+          console.log("Failed to parse device settings");
+        }
+      }
+    });
+  },
+  saveDeviceSettings() {
+    const deviceKey = `device_${this.deviceName}`;
+    const settings = {
+      brightness: this.brightness,
+      temperature: this.temperature,
+      volume: this.volume,
+      timerMinutes: this.timerMinutes
+    };
+    _system2.default.set({
+      key: deviceKey,
+      value: JSON.stringify(settings)
+    });
+  },
+  togglePower() {
+    _system4.default.vibrate({
+      mode: "short"
+    });
+    this.deviceOn = !this.deviceOn;
+    _system3.default.showToast({
+      message: `${this.deviceName}已${this.deviceOn ? '开启' : '关闭'}`
+    });
+
+    // 更新设备状态到全局存储
+    this.updateGlobalDeviceState();
+  },
+  updateGlobalDeviceState() {
+    _system2.default.get({
+      key: "deviceStates",
+      default: "{}",
+      success: data => {
+        try {
+          let states = JSON.parse(data);
+          // 这里需要根据设备名称找到对应的ID
+          // 简化处理，直接保存设备状态
+          states[this.deviceName] = this.deviceOn;
+          _system2.default.set({
+            key: "deviceStates",
+            value: JSON.stringify(states)
+          });
+        } catch (e) {
+          console.log("Failed to update global device state");
+        }
+      }
+    });
+  },
+  increaseTemp() {
+    if (this.temperature < 30) {
+      _system4.default.vibrate({
+        mode: "short"
+      });
+      this.temperature++;
+      this.saveDeviceSettings();
+    }
+  },
+  decreaseTemp() {
+    if (this.temperature > 16) {
+      _system4.default.vibrate({
+        mode: "short"
+      });
+      this.temperature--;
+      this.saveDeviceSettings();
+    }
+  },
+  setTimer(minutes) {
+    _system4.default.vibrate({
+      mode: "short"
+    });
+    this.timerMinutes = minutes;
+    this.saveDeviceSettings();
+    if (minutes > 0) {
+      _system3.default.showToast({
+        message: `定时器设置为${minutes}分钟`
+      });
+    } else {
+      _system3.default.showToast({
+        message: "定时器已关闭"
+      });
+    }
+  },
+  startBrightnessSlide(e) {
+    // 开始亮度滑动
+    this.isSliding = true;
+  },
+  moveBrightnessSlide(e) {
+    if (this.isSliding) {
+      // 计算新的亮度值
+      const newBrightness = Math.max(0, Math.min(100, Math.round(e.touches[0].clientX / 1.4)));
+      if (newBrightness !== this.brightness) {
+        this.brightness = newBrightness;
+        this.saveDeviceSettings();
+      }
+    }
+  },
+  startVolumeSlide(e) {
+    // 开始音量滑动
+    this.isSliding = true;
+  },
+  moveVolumeSlide(e) {
+    if (this.isSliding) {
+      // 计算新的音量值
+      const newVolume = Math.max(0, Math.min(100, Math.round(e.touches[0].clientX / 1.4)));
+      if (newVolume !== this.volume) {
+        this.volume = newVolume;
+        this.saveDeviceSettings();
+      }
+    }
+  },
+  goBack() {
+    _system.default.back();
+  }
+};
+
+
+  const moduleOwn = exports.default || module.exports
+  const accessors = ['public', 'protected', 'private']
+
+  if (moduleOwn.data && accessors.some(function (acc) { return moduleOwn[acc] })) {
+    throw new Error('页面VM对象中的属性data不可与"' + accessors.join(',') + '"同时存在，请使用private替换data名称')
+  }
+  else if (!moduleOwn.data) {
+    moduleOwn.data = {}
+    moduleOwn._descriptor = {}
+    accessors.forEach(function (acc) {
+      const accType = typeof moduleOwn[acc]
+      if (accType === 'object') {
+        moduleOwn.data = Object.assign(moduleOwn.data, moduleOwn[acc])
+        for (const name in moduleOwn[acc]) {
+          moduleOwn._descriptor[name] = { access: acc }
+        }
+      }
+      else if (accType === 'function') {
+        console.warn('页面VM对象中的属性' + acc + '的值不能是函数，请使用对象')
+      }
+    })
+  }
+
+}
+var $app_template$ = function (vm) {
+      const _vm_ = vm || this
+      return aiot.__cv__(
+        "pages/control/index.template.bin",
+        0,
+        {
+          __vm__:_vm_,
+          __func__:[
+            function() { return _vm_.deviceName },
+function() { return _vm_.deviceIcon },
+function() {
+        return global.$translateStyle$("background: " + (_vm_.deviceOn?"#4CAF50":"#666"))
+      },
+function() { return _vm_.deviceOn?"\u5F00\u542F":"\u5173\u95ED" },
+function() {
+        return global.$translateStyle$("left: " + (_vm_.deviceOn?"32px":"4px"))
+      },
+function() {
+        return global.$translateStyle$("background-color: " + (_vm_.deviceOn?"#4CAF50":"#666"))
+      },
+function(evt) { return _vm_.togglePower(evt) },
+function(){ return (_vm_.deviceType==="light"); },
+function() { return "亮度: " + (_vm_.brightness) + "%" },
+function() {
+        return global.$translateStyle$("width: " + (_vm_.brightness) + "%")
+      },
+function() {
+        return global.$translateStyle$("left: " + (_vm_.brightness*1.4) + "px")
+      },
+function(evt) { return _vm_.startBrightnessSlide(evt) },
+function(evt) { return _vm_.moveBrightnessSlide(evt) },
+function(){ return (_vm_.deviceType==="ac"); },
+function() { return "温度: " + (_vm_.temperature) + "°C" },
+function(evt) { return _vm_.decreaseTemp(evt) },
+function() { return _vm_.temperature },
+function(evt) { return _vm_.increaseTemp(evt) },
+function(){ return (_vm_.deviceType==="speaker"); },
+function() { return "音量: " + (_vm_.volume) + "%" },
+function() {
+        return global.$translateStyle$("width: " + (_vm_.volume) + "%")
+      },
+function() {
+        return global.$translateStyle$("left: " + (_vm_.volume*1.4) + "px")
+      },
+function(evt) { return _vm_.startVolumeSlide(evt) },
+function(evt) { return _vm_.moveVolumeSlide(evt) },
+function() { return _vm_.timerOptions },
+function($idx, $item) {
+          return [
+            function() { return ($item) + "分" },
+function(evt) { return _vm_.setTimer($item, evt) },
+function() {
+        return global.$translateStyle$("background-color: " + (_vm_.timerMinutes===$item?"#4CAF50":"rgba(255,255,255,0.1)"))
+      }
+          ]
+        },
+function(evt) { return _vm_.handleSwipe(evt) }
+          ],
+          __optsArr__:[
+            ,
+          ]
+        }
+      )
+    }
+$app_exports$['entry'] = function ($app_exports$) {
+$app_script$({}, $app_exports$, $app_require$);
+$app_exports$.default.template = $app_template$;
+$app_exports$.default.style = $app_style$;
+}

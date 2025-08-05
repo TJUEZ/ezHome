@@ -1,0 +1,20 @@
+var $app_style$ = []
+var $app_script$ = function __scriptModule__(module, exports, $app_require$) {	"use strict";
+
+Object.defineProperty(exports, "__esModule", {
+  value: true
+});
+exports.default = void 0;
+var _default = exports.default = {
+  onCreate() {
+    console.log('Smart Home App Created');
+  },
+  onDestroy() {
+    console.log('Smart Home App Destroyed');
+  }
+};
+
+}
+$app_script$({}, $app_exports$, $app_require$);
+$app_exports$.default.style = $app_style$;
+$app_exports$.default.manifest = require('./manifest.json')

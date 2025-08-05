@@ -1,0 +1,208 @@
+var $app_style$ = ['pages/index/index.style.bin', 0]
+var $app_script$ = function __scriptModule__(module, exports, $app_require$) {	"use strict";
+
+Object.defineProperty(exports, "__esModule", {
+  value: true
+});
+exports.default = void 0;
+var _system = _interopRequireDefault($app_require$("@app-module/system.router"));
+var _system2 = _interopRequireDefault($app_require$("@app-module/system.storage"));
+var _system3 = _interopRequireDefault($app_require$("@app-module/system.prompt"));
+var _system4 = _interopRequireDefault($app_require$("@app-module/system.vibrator"));
+function _interopRequireDefault(e) { return e && e.__esModule ? e : { default: e }; }
+var _default = exports.default = {
+  private: {
+    time: "",
+    totalDevices: 8,
+    onlineDevices: 7
+  },
+  onReady() {
+    _system.default.clear();
+    this.updateTime();
+    this.updateDeviceCount();
+    // 每分钟更新时间
+    setInterval(() => {
+      this.updateTime();
+    }, 60000);
+  },
+  updateTime() {
+    const date = new Date();
+    const hour = date.getHours().toString().padStart(2, "0");
+    const minute = date.getMinutes().toString().padStart(2, "0");
+    this.time = hour + ":" + minute;
+  },
+  updateDeviceCount() {
+    // 模拟设备状态，实际使用时可以从存储或网络获取
+    _system2.default.get({
+      key: "deviceStates",
+      default: "{}",
+      success: data => {
+        try {
+          const states = JSON.parse(data);
+          // 这里可以根据实际设备状态计算在线数量
+          this.onlineDevices = 7;
+          this.totalDevices = 8;
+        } catch (e) {
+          console.log("Failed to parse device states");
+        }
+      }
+    });
+  },
+  goToDirectControl() {
+    _system4.default.vibrate({
+      mode: "short"
+    });
+    _system3.default.showToast({
+      message: "进入直接控制模式"
+    });
+
+    // 跳转到设备列表页面
+    _system.default.push({
+      uri: "/pages/devices"
+    });
+  },
+  startVoiceControl() {
+    _system4.default.vibrate({
+      mode: "short"
+    });
+    _system3.default.showDialog({
+      title: "语音控制",
+      message: "请说出您的指令，例如：\n• 打开客厅灯\n• 关闭空调\n• 激活睡眠模式",
+      buttons: [{
+        text: "开始录音",
+        color: "#4CAF50"
+      }, {
+        text: "取消",
+        color: "#666"
+      }],
+      success: data => {
+        if (data.index === 0) {
+          // 模拟语音识别
+          setTimeout(() => {
+            _system3.default.showToast({
+              message: "语音识别中..."
+            });
+            setTimeout(() => {
+              _system3.default.showToast({
+                message: "已执行：打开客厅灯"
+              });
+            }, 2000);
+          }, 500);
+        }
+      }
+    });
+  },
+  startGestureControl() {
+    _system4.default.vibrate({
+      mode: "short"
+    });
+    _system3.default.showDialog({
+      title: "手势控制",
+      message: "手势控制已启动\n\n支持的手势：\n• 向上滑动：开启设备\n• 向下滑动：关闭设备\n• 左右滑动：切换场景",
+      buttons: [{
+        text: "启动",
+        color: "#2196F3"
+      }, {
+        text: "取消",
+        color: "#666"
+      }],
+      success: data => {
+        if (data.index === 0) {
+          _system3.default.showToast({
+            message: "手势控制已激活，请使用手势操作"
+          });
+
+          // 这里可以启动手势识别逻辑
+          // 实际实现时需要监听设备的传感器数据
+        }
+      }
+    });
+  },
+  goToScenes() {
+    _system4.default.vibrate({
+      mode: "short"
+    });
+    _system3.default.showToast({
+      message: "进入场景模式"
+    });
+    _system.default.push({
+      uri: "/pages/scenes"
+    });
+  },
+  goToSensors() {
+    _system4.default.vibrate({
+      mode: "short"
+    });
+    _system3.default.showToast({
+      message: "进入传感器数据"
+    });
+    _system.default.push({
+      uri: "/pages/sensors"
+    });
+  },
+  goToSettings() {
+    _system4.default.vibrate({
+      mode: "short"
+    });
+    _system3.default.showToast({
+      message: "进入系统设置"
+    });
+    _system.default.push({
+      uri: "/pages/settings"
+    });
+  }
+};
+
+
+  const moduleOwn = exports.default || module.exports
+  const accessors = ['public', 'protected', 'private']
+
+  if (moduleOwn.data && accessors.some(function (acc) { return moduleOwn[acc] })) {
+    throw new Error('页面VM对象中的属性data不可与"' + accessors.join(',') + '"同时存在，请使用private替换data名称')
+  }
+  else if (!moduleOwn.data) {
+    moduleOwn.data = {}
+    moduleOwn._descriptor = {}
+    accessors.forEach(function (acc) {
+      const accType = typeof moduleOwn[acc]
+      if (accType === 'object') {
+        moduleOwn.data = Object.assign(moduleOwn.data, moduleOwn[acc])
+        for (const name in moduleOwn[acc]) {
+          moduleOwn._descriptor[name] = { access: acc }
+        }
+      }
+      else if (accType === 'function') {
+        console.warn('页面VM对象中的属性' + acc + '的值不能是函数，请使用对象')
+      }
+    })
+  }
+
+}
+var $app_template$ = function (vm) {
+      const _vm_ = vm || this
+      return aiot.__cv__(
+        "pages/index/index.template.bin",
+        0,
+        {
+          __vm__:_vm_,
+          __func__:[
+            function() { return _vm_.time },
+function(evt) { return _vm_.goToDirectControl(evt) },
+function(evt) { return _vm_.startVoiceControl(evt) },
+function(evt) { return _vm_.startGestureControl(evt) },
+function(evt) { return _vm_.goToScenes(evt) },
+function(evt) { return _vm_.goToSensors(evt) },
+function(evt) { return _vm_.goToSettings(evt) },
+function() { return (_vm_.onlineDevices) + "/" + (_vm_.totalDevices) + " 在线" }
+          ],
+          __optsArr__:[
+            ,
+          ]
+        }
+      )
+    }
+$app_exports$['entry'] = function ($app_exports$) {
+$app_script$({}, $app_exports$, $app_require$);
+$app_exports$.default.template = $app_template$;
+$app_exports$.default.style = $app_style$;
+}

@@ -1,5 +1,12 @@
 import { Link } from 'react-router-dom';
-import { Cpu, Home as HomeIcon, Zap, Code, Download, Settings } from 'lucide-react';
+import {
+  Cpu,
+  Home as HomeIcon,
+  Zap,
+  Code,
+  Download,
+  Settings,
+} from 'lucide-react';
 
 export default function Home() {
   return (
@@ -10,7 +17,9 @@ export default function Home() {
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center space-x-3">
               <Cpu className="w-8 h-8 text-blue-600" />
-              <h1 className="text-xl font-bold text-gray-900">STM32 智能家居系统</h1>
+              <h1 className="text-xl font-bold text-gray-900">
+                STM32 智能家居系统
+              </h1>
             </div>
             <div className="flex items-center space-x-4">
               <Link
@@ -51,7 +60,9 @@ export default function Home() {
               <div className="p-3 bg-blue-100 rounded-lg">
                 <HomeIcon className="w-6 h-6 text-blue-600" />
               </div>
-              <h3 className="text-xl font-semibold text-gray-900">家庭平面图设计</h3>
+              <h3 className="text-xl font-semibold text-gray-900">
+                家庭平面图设计
+              </h3>
             </div>
             <p className="text-gray-600">
               直观的拖拽界面，轻松创建房间布局，添加各种智能家电设备，支持自定义房间大小和颜色。
@@ -63,7 +74,9 @@ export default function Home() {
               <div className="p-3 bg-green-100 rounded-lg">
                 <Cpu className="w-6 h-6 text-green-600" />
               </div>
-              <h3 className="text-xl font-semibold text-gray-900">STM32硬件可视化</h3>
+              <h3 className="text-xl font-semibold text-gray-900">
+                STM32硬件可视化
+              </h3>
             </div>
             <p className="text-gray-600">
               实时显示STM32开发板连接状态，自动映射家电设备到对应的GPIO引脚，可视化展示硬件连接关系。
@@ -75,10 +88,13 @@ export default function Home() {
               <div className="p-3 bg-purple-100 rounded-lg">
                 <Code className="w-6 h-6 text-purple-600" />
               </div>
-              <h3 className="text-xl font-semibold text-gray-900">自动代码生成</h3>
+              <h3 className="text-xl font-semibold text-gray-900">
+                自动代码生成
+              </h3>
             </div>
             <p className="text-gray-600">
-              根据设备布局自动生成完整的STM32 C代码，包括GPIO配置、MQTT通信、设备控制逻辑等。
+              根据设备布局自动生成完整的STM32
+              C代码，包括GPIO配置、MQTT通信、设备控制逻辑等。
             </p>
           </div>
 
@@ -87,7 +103,9 @@ export default function Home() {
               <div className="p-3 bg-yellow-100 rounded-lg">
                 <Zap className="w-6 h-6 text-yellow-600" />
               </div>
-              <h3 className="text-xl font-semibold text-gray-900">实时状态监控</h3>
+              <h3 className="text-xl font-semibold text-gray-900">
+                实时状态监控
+              </h3>
             </div>
             <p className="text-gray-600">
               LED指示灯和数码管显示设备状态，实时反馈家电工作状态，支持远程控制和状态查询。
@@ -99,7 +117,9 @@ export default function Home() {
               <div className="p-3 bg-red-100 rounded-lg">
                 <Download className="w-6 h-6 text-red-600" />
               </div>
-              <h3 className="text-xl font-semibold text-gray-900">代码下载导出</h3>
+              <h3 className="text-xl font-semibold text-gray-900">
+                代码下载导出
+              </h3>
             </div>
             <p className="text-gray-600">
               一键下载生成的STM32项目文件，包含完整的源代码、头文件、Makefile等，即刻部署到硬件。
@@ -121,35 +141,45 @@ export default function Home() {
 
         {/* 使用流程 */}
         <div className="bg-white rounded-xl p-8 shadow-lg">
-          <h3 className="text-2xl font-bold text-gray-900 text-center mb-8">使用流程</h3>
+          <h3 className="text-2xl font-bold text-gray-900 text-center mb-8">
+            使用流程
+          </h3>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
             <div className="text-center">
               <div className="w-12 h-12 bg-blue-600 text-white rounded-full flex items-center justify-center text-xl font-bold mx-auto mb-4">
                 1
               </div>
               <h4 className="font-semibold text-gray-900 mb-2">设计布局</h4>
-              <p className="text-sm text-gray-600">在左侧画布创建房间，添加智能家电设备</p>
+              <p className="text-sm text-gray-600">
+                在左侧画布创建房间，添加智能家电设备
+              </p>
             </div>
             <div className="text-center">
               <div className="w-12 h-12 bg-green-600 text-white rounded-full flex items-center justify-center text-xl font-bold mx-auto mb-4">
                 2
               </div>
               <h4 className="font-semibold text-gray-900 mb-2">查看映射</h4>
-              <p className="text-sm text-gray-600">右侧自动显示STM32硬件连接关系</p>
+              <p className="text-sm text-gray-600">
+                右侧自动显示STM32硬件连接关系
+              </p>
             </div>
             <div className="text-center">
               <div className="w-12 h-12 bg-purple-600 text-white rounded-full flex items-center justify-center text-xl font-bold mx-auto mb-4">
                 3
               </div>
               <h4 className="font-semibold text-gray-900 mb-2">生成代码</h4>
-              <p className="text-sm text-gray-600">自动生成完整的STM32控制代码</p>
+              <p className="text-sm text-gray-600">
+                自动生成完整的STM32控制代码
+              </p>
             </div>
             <div className="text-center">
               <div className="w-12 h-12 bg-red-600 text-white rounded-full flex items-center justify-center text-xl font-bold mx-auto mb-4">
                 4
               </div>
               <h4 className="font-semibold text-gray-900 mb-2">部署运行</h4>
-              <p className="text-sm text-gray-600">下载代码文件，烧录到STM32开发板</p>
+              <p className="text-sm text-gray-600">
+                下载代码文件，烧录到STM32开发板
+              </p>
             </div>
           </div>
         </div>
@@ -159,7 +189,10 @@ export default function Home() {
       <footer className="bg-white border-t border-gray-200 mt-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="text-center text-gray-600">
-            <p>&copy; 2024 STM32 智能家居系统. 基于 React + TypeScript + TailwindCSS 构建</p>
+            <p>
+              &copy; 2024 STM32 智能家居系统. 基于 React + TypeScript +
+              TailwindCSS 构建
+            </p>
           </div>
         </div>
       </footer>

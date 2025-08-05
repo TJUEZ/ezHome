@@ -51,7 +51,7 @@ export const InputModal: React.FC<InputModalProps> = ({
             <X className="w-5 h-5" />
           </button>
         </div>
-        
+
         <form onSubmit={handleSubmit}>
           <input
             type="text"
@@ -62,7 +62,7 @@ export const InputModal: React.FC<InputModalProps> = ({
             autoFocus
             onKeyDown={handleKeyDown}
           />
-          
+
           <div className="flex justify-end space-x-3 mt-6">
             <button
               type="button"

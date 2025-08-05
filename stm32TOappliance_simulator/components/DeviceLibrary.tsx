@@ -114,17 +114,30 @@ const DEVICE_TEMPLATES: DeviceTemplate[] = [
   },
 ];
 
-const CATEGORIES = ['全部', '照明设备', '环境控制', '娱乐设备', '监测设备', '电源控制'];
+const CATEGORIES = [
+  '全部',
+  '照明设备',
+  '环境控制',
+  '娱乐设备',
+  '监测设备',
+  '电源控制',
+];
 
-export const DeviceLibrary: React.FC<DeviceLibraryProps> = ({ onDeviceSelect }) => {
+export const DeviceLibrary: React.FC<DeviceLibraryProps> = ({
+  onDeviceSelect,
+}) => {
   const [selectedCategory, setSelectedCategory] = useState('全部');
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedDevice, setSelectedDevice] = useState<DeviceTemplate | null>(null);
+  const [selectedDevice, setSelectedDevice] = useState<DeviceTemplate | null>(
+    null
+  );
 
-  const filteredDevices = DEVICE_TEMPLATES.filter(device => {
-    const matchesCategory = selectedCategory === '全部' || device.category === selectedCategory;
-    const matchesSearch = device.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         device.description.toLowerCase().includes(searchTerm.toLowerCase());
+  const filteredDevices = DEVICE_TEMPLATES.filter((device) => {
+    const matchesCategory =
+      selectedCategory === '全部' || device.category === selectedCategory;
+    const matchesSearch =
+      device.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      device.description.toLowerCase().includes(searchTerm.toLowerCase());
     return matchesCategory && matchesSearch;
   });
 
@@ -143,7 +156,7 @@ export const DeviceLibrary: React.FC<DeviceLibraryProps> = ({ onDeviceSelect }) 
         {/* 搜索和筛选 */}
         <div className="p-4 border-b border-gray-200 bg-gray-50">
           <h2 className="text-lg font-semibold text-gray-800 mb-4">设备库</h2>
-          
+
           {/* 搜索框 */}
           <div className="relative mb-4">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -155,12 +168,12 @@ export const DeviceLibrary: React.FC<DeviceLibraryProps> = ({ onDeviceSelect }) 
               className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
           </div>
-          
+
           {/* 分类筛选 */}
           <div className="flex items-center space-x-2">
             <Filter className="w-4 h-4 text-gray-500" />
             <div className="flex flex-wrap gap-2">
-              {CATEGORIES.map(category => (
+              {CATEGORIES.map((category) => (
                 <button
                   key={category}
                   onClick={() => setSelectedCategory(category)}
@@ -180,7 +193,7 @@ export const DeviceLibrary: React.FC<DeviceLibraryProps> = ({ onDeviceSelect }) 
         {/* 设备列表 */}
         <div className="flex-1 overflow-y-auto p-4">
           <div className="grid gap-4">
-            {filteredDevices.map(device => {
+            {filteredDevices.map((device) => {
               const Icon = device.icon;
               return (
                 <div
@@ -197,11 +210,18 @@ export const DeviceLibrary: React.FC<DeviceLibraryProps> = ({ onDeviceSelect }) 
                       className="w-12 h-12 rounded-lg flex items-center justify-center"
                       style={{ backgroundColor: device.color + '20' }}
                     >
-                      <Icon className="w-6 h-6" style={{ color: device.color }} />
+                      <Icon
+                        className="w-6 h-6"
+                        style={{ color: device.color }}
+                      />
                     </div>
                     <div className="flex-1">
-                      <h3 className="font-semibold text-gray-800">{device.name}</h3>
-                      <p className="text-sm text-gray-600 mb-2">{device.description}</p>
+                      <h3 className="font-semibold text-gray-800">
+                        {device.name}
+                      </h3>
+                      <p className="text-sm text-gray-600 mb-2">
+                        {device.description}
+                      </p>
                       <div className="flex items-center space-x-2">
                         <span className="px-2 py-1 bg-gray-100 text-gray-600 text-xs rounded">
                           {device.category}
@@ -216,7 +236,7 @@ export const DeviceLibrary: React.FC<DeviceLibraryProps> = ({ onDeviceSelect }) 
               );
             })}
           </div>
-          
+
           {filteredDevices.length === 0 && (
             <div className="text-center py-12 text-gray-500">
               <Search className="w-12 h-12 mx-auto mb-4 opacity-50" />
@@ -238,11 +258,18 @@ export const DeviceLibrary: React.FC<DeviceLibraryProps> = ({ onDeviceSelect }) 
                   className="w-16 h-16 rounded-xl flex items-center justify-center"
                   style={{ backgroundColor: selectedDevice.color + '20' }}
                 >
-                  <selectedDevice.icon className="w-8 h-8" style={{ color: selectedDevice.color }} />
+                  <selectedDevice.icon
+                    className="w-8 h-8"
+                    style={{ color: selectedDevice.color }}
+                  />
                 </div>
                 <div className="flex-1">
-                  <h2 className="text-2xl font-bold text-gray-800 mb-2">{selectedDevice.name}</h2>
-                  <p className="text-gray-600 mb-3">{selectedDevice.description}</p>
+                  <h2 className="text-2xl font-bold text-gray-800 mb-2">
+                    {selectedDevice.name}
+                  </h2>
+                  <p className="text-gray-600 mb-3">
+                    {selectedDevice.description}
+                  </p>
                   <div className="flex items-center space-x-3">
                     <span className="px-3 py-1 bg-blue-100 text-blue-700 text-sm rounded-full">
                       {selectedDevice.category}
@@ -260,27 +287,33 @@ export const DeviceLibrary: React.FC<DeviceLibraryProps> = ({ onDeviceSelect }) 
 
             {/* 技术规格 */}
             <div className="p-6 border-b border-gray-200">
-              <h3 className="text-lg font-semibold text-gray-800 mb-4">技术规格</h3>
+              <h3 className="text-lg font-semibold text-gray-800 mb-4">
+                技术规格
+              </h3>
               <div className="grid grid-cols-2 gap-4">
-                {Object.entries(selectedDevice.specifications).map(([key, value]) => (
-                  <div key={key} className="bg-gray-50 p-3 rounded-lg">
-                    <div className="text-sm text-gray-600 capitalize">
-                      {key === 'power' && '功耗'}
-                      {key === 'voltage' && '电压'}
-                      {key === 'protocol' && '通信协议'}
-                      {key === 'pins' && '可用引脚'}
+                {Object.entries(selectedDevice.specifications).map(
+                  ([key, value]) => (
+                    <div key={key} className="bg-gray-50 p-3 rounded-lg">
+                      <div className="text-sm text-gray-600 capitalize">
+                        {key === 'power' && '功耗'}
+                        {key === 'voltage' && '电压'}
+                        {key === 'protocol' && '通信协议'}
+                        {key === 'pins' && '可用引脚'}
+                      </div>
+                      <div className="font-medium text-gray-800">
+                        {Array.isArray(value) ? value.join(', ') : value}
+                      </div>
                     </div>
-                    <div className="font-medium text-gray-800">
-                      {Array.isArray(value) ? value.join(', ') : value}
-                    </div>
-                  </div>
-                ))}
+                  )
+                )}
               </div>
             </div>
 
             {/* 功能特性 */}
             <div className="p-6 border-b border-gray-200">
-              <h3 className="text-lg font-semibold text-gray-800 mb-4">功能特性</h3>
+              <h3 className="text-lg font-semibold text-gray-800 mb-4">
+                功能特性
+              </h3>
               <div className="grid grid-cols-2 gap-2">
                 {selectedDevice.features.map((feature, index) => (
                   <div key={index} className="flex items-center space-x-2">
@@ -293,20 +326,25 @@ export const DeviceLibrary: React.FC<DeviceLibraryProps> = ({ onDeviceSelect }) 
 
             {/* STM32连接预览 */}
             <div className="flex-1 p-6">
-              <h3 className="text-lg font-semibold text-gray-800 mb-4">STM32连接预览</h3>
+              <h3 className="text-lg font-semibold text-gray-800 mb-4">
+                STM32连接预览
+              </h3>
               <div className="bg-gray-900 rounded-lg p-4 h-48 flex items-center justify-center">
                 <div className="text-center text-white">
                   <div className="w-16 h-12 bg-green-700 rounded mx-auto mb-2 flex items-center justify-center">
                     <span className="text-xs font-bold">STM32</span>
                   </div>
                   <div className="text-sm text-gray-300 mb-2">
-                    将连接到引脚: {selectedDevice.specifications.pins?.[0] || 'GPIO'}
+                    将连接到引脚:{' '}
+                    {selectedDevice.specifications.pins?.[0] || 'GPIO'}
                   </div>
                   <div
                     className="w-8 h-8 rounded-full mx-auto"
                     style={{ backgroundColor: selectedDevice.color }}
                   />
-                  <div className="text-xs text-gray-400 mt-1">{selectedDevice.name}</div>
+                  <div className="text-xs text-gray-400 mt-1">
+                    {selectedDevice.name}
+                  </div>
                 </div>
               </div>
             </div>

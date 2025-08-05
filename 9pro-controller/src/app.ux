@@ -1,0 +1,10 @@
+<script>
+export default {
+  onCreate() {
+    console.log('Smart Home App Created')
+  },
+  onDestroy() {
+    console.log('Smart Home App Destroyed')
+  }
+}
+</script>

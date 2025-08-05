@@ -1,0 +1,223 @@
+var $app_style$ = ['pages/settings/index.style.bin', 0]
+var $app_script$ = function __scriptModule__(module, exports, $app_require$) {	"use strict";
+
+Object.defineProperty(exports, "__esModule", {
+  value: true
+});
+exports.default = void 0;
+var _system = _interopRequireDefault($app_require$("@app-module/system.router"));
+var _system2 = _interopRequireDefault($app_require$("@app-module/system.storage"));
+var _system3 = _interopRequireDefault($app_require$("@app-module/system.prompt"));
+var _system4 = _interopRequireDefault($app_require$("@app-module/system.vibrator"));
+function _interopRequireDefault(e) { return e && e.__esModule ? e : { default: e }; }
+var _default = exports.default = {
+  private: {
+    vibrationEnabled: true,
+    autoModeEnabled: false
+  },
+  onReady() {
+    this.loadSettings();
+  },
+  handleSwipe(e) {
+    if (e.direction === "right") {
+      _system4.default.vibrate({
+        mode: "short"
+      });
+      this.goBack();
+    }
+  },
+  loadSettings() {
+    _system2.default.get({
+      key: "appSettings",
+      default: "{}",
+      success: data => {
+        try {
+          const settings = JSON.parse(data);
+          this.vibrationEnabled = settings.vibrationEnabled !== false;
+          this.autoModeEnabled = settings.autoModeEnabled || false;
+        } catch (e) {
+          console.log("Failed to parse settings");
+        }
+      }
+    });
+  },
+  saveSettings() {
+    const settings = {
+      vibrationEnabled: this.vibrationEnabled,
+      autoModeEnabled: this.autoModeEnabled
+    };
+    _system2.default.set({
+      key: "appSettings",
+      value: JSON.stringify(settings)
+    });
+  },
+  toggleVibration() {
+    if (this.vibrationEnabled) {
+      _system4.default.vibrate({
+        mode: "short"
+      });
+    }
+    this.vibrationEnabled = !this.vibrationEnabled;
+    this.saveSettings();
+    _system3.default.showToast({
+      message: this.vibrationEnabled ? "震动反馈已开启" : "震动反馈已关闭"
+    });
+  },
+  toggleAutoMode() {
+    if (this.vibrationEnabled) {
+      _system4.default.vibrate({
+        mode: "short"
+      });
+    }
+    this.autoModeEnabled = !this.autoModeEnabled;
+    this.saveSettings();
+    _system3.default.showToast({
+      message: this.autoModeEnabled ? "自动模式已开启" : "自动模式已关闭"
+    });
+  },
+  showNetworkSettings() {
+    if (this.vibrationEnabled) {
+      _system4.default.vibrate({
+        mode: "short"
+      });
+    }
+    _system3.default.showDialog({
+      title: "网络设置",
+      message: "当前连接: 家庭WiFi\n信号强度: 强",
+      buttons: [{
+        text: "确定",
+        color: "#4CAF50"
+      }]
+    });
+  },
+  showDeviceSettings() {
+    if (this.vibrationEnabled) {
+      _system4.default.vibrate({
+        mode: "short"
+      });
+    }
+    _system3.default.showDialog({
+      title: "设备管理",
+      message: "已连接设备: 8个\n在线设备: 6个\n离线设备: 2个",
+      buttons: [{
+        text: "刷新",
+        color: "#2196F3"
+      }, {
+        text: "确定",
+        color: "#4CAF50"
+      }]
+    });
+  },
+  showAbout() {
+    if (this.vibrationEnabled) {
+      _system4.default.vibrate({
+        mode: "short"
+      });
+    }
+    _system3.default.showDialog({
+      title: "关于应用",
+      message: "智能家居控制 v1.0.0\n\n专为小米手环设计的智能家居控制应用，支持多种设备控制和场景模式。",
+      buttons: [{
+        text: "确定",
+        color: "#4CAF50"
+      }]
+    });
+  },
+  resetSettings() {
+    if (this.vibrationEnabled) {
+      _system4.default.vibrate({
+        mode: "short"
+      });
+    }
+    _system3.default.showDialog({
+      title: "重置设置",
+      message: "确定要重置所有设置吗？此操作不可撤销。",
+      buttons: [{
+        text: "取消",
+        color: "#666"
+      }, {
+        text: "确定",
+        color: "#f44336"
+      }],
+      success: data => {
+        if (data.index === 1) {
+          // 重置设置
+          _system2.default.clear();
+          this.vibrationEnabled = true;
+          this.autoModeEnabled = false;
+          _system3.default.showToast({
+            message: "设置已重置"
+          });
+        }
+      }
+    });
+  },
+  goBack() {
+    _system.default.back();
+  }
+};
+
+
+  const moduleOwn = exports.default || module.exports
+  const accessors = ['public', 'protected', 'private']
+
+  if (moduleOwn.data && accessors.some(function (acc) { return moduleOwn[acc] })) {
+    throw new Error('页面VM对象中的属性data不可与"' + accessors.join(',') + '"同时存在，请使用private替换data名称')
+  }
+  else if (!moduleOwn.data) {
+    moduleOwn.data = {}
+    moduleOwn._descriptor = {}
+    accessors.forEach(function (acc) {
+      const accType = typeof moduleOwn[acc]
+      if (accType === 'object') {
+        moduleOwn.data = Object.assign(moduleOwn.data, moduleOwn[acc])
+        for (const name in moduleOwn[acc]) {
+          moduleOwn._descriptor[name] = { access: acc }
+        }
+      }
+      else if (accType === 'function') {
+        console.warn('页面VM对象中的属性' + acc + '的值不能是函数，请使用对象')
+      }
+    })
+  }
+
+}
+var $app_template$ = function (vm) {
+      const _vm_ = vm || this
+      return aiot.__cv__(
+        "pages/settings/index.template.bin",
+        0,
+        {
+          __vm__:_vm_,
+          __func__:[
+            function() {
+        return global.$translateStyle$("left: " + (_vm_.vibrationEnabled?"20px":"2px"))
+      },
+function() {
+        return global.$translateStyle$("background-color: " + (_vm_.vibrationEnabled?"#4CAF50":"#666"))
+      },
+function(evt) { return _vm_.toggleVibration(evt) },
+function(evt) { return _vm_.showNetworkSettings(evt) },
+function(evt) { return _vm_.showDeviceSettings(evt) },
+function() {
+        return global.$translateStyle$("left: " + (_vm_.autoModeEnabled?"20px":"2px"))
+      },
+function() {
+        return global.$translateStyle$("background-color: " + (_vm_.autoModeEnabled?"#4CAF50":"#666"))
+      },
+function(evt) { return _vm_.toggleAutoMode(evt) },
+function(evt) { return _vm_.showAbout(evt) },
+function(evt) { return _vm_.resetSettings(evt) },
+function(evt) { return _vm_.handleSwipe(evt) }
+          ],
+          __optsArr__:[
+            ,
+          ]
+        }
+      )
+    }
+$app_exports$['entry'] = function ($app_exports$) {
+$app_script$({}, $app_exports$, $app_require$);
+$app_exports$.default.template = $app_template$;
+$app_exports$.default.style = $app_style$;
+}

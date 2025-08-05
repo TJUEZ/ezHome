@@ -1,0 +1,409 @@
+<template>
+  <div class="control-page" @swipe="handleSwipe">
+    <div class="header">
+      <text class="page-title">{{ deviceName }}</text>
+    </div>
+    
+    <div class="device-status">
+      <div class="status-icon" style="background: {{ deviceOn ? '#4CAF50' : '#666' }}">
+        <text class="device-icon">{{ deviceIcon }}</text>
+      </div>
+      <text class="status-text">{{ deviceOn ? '开启' : '关闭' }}</text>
+    </div>
+    
+    <div class="control-panel">
+      <!-- 主开关 -->
+      <div class="control-item">
+        <text class="control-label">电源开关</text>
+        <div class="power-switch" @click="togglePower">
+          <div class="switch-bg" style="background-color: {{ deviceOn ? '#4CAF50' : '#666' }}">
+            <div class="switch-thumb" style="left: {{ deviceOn ? '32px' : '4px' }}"></div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 亮度控制 (仅灯光设备) -->
+      <div if="{{deviceType === 'light'}}" class="control-item">
+        <text class="control-label">亮度: {{ brightness }}%</text>
+        <div class="slider-container">
+          <div class="slider-track">
+            <div class="slider-fill" style="width: {{ brightness }}%"></div>
+            <div class="slider-thumb" style="left: {{ brightness * 1.4 }}px" @touchstart="startBrightnessSlide" @touchmove="moveBrightnessSlide"></div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 温度控制 (仅空调设备) -->
+      <div if="{{deviceType === 'ac'}}" class="control-item">
+        <text class="control-label">温度: {{ temperature }}°C</text>
+        <div class="temp-controls">
+          <div class="temp-btn" @click="decreaseTemp">
+            <text class="temp-text">-</text>
+          </div>
+          <text class="temp-display">{{ temperature }}</text>
+          <div class="temp-btn" @click="increaseTemp">
+            <text class="temp-text">+</text>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 音量控制 (仅音响设备) -->
+      <div if="{{deviceType === 'speaker'}}" class="control-item">
+        <text class="control-label">音量: {{ volume }}%</text>
+        <div class="slider-container">
+          <div class="slider-track">
+            <div class="slider-fill" style="width: {{ volume }}%"></div>
+            <div class="slider-thumb" style="left: {{ volume * 1.4 }}px" @touchstart="startVolumeSlide" @touchmove="moveVolumeSlide"></div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 定时器 -->
+      <div class="control-item">
+        <text class="control-label">定时关闭</text>
+        <div class="timer-options">
+          <div for="{{timerOptions}}" class="timer-btn" @click="setTimer($item)" style="background-color: {{ timerMinutes === $item ? '#4CAF50' : 'rgba(255,255,255,0.1)' }}">
+            <text class="timer-text">{{ $item }}分</text>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from "@system.router";
+import storage from "@system.storage";
+import prompt from "@system.prompt";
+import vibrator from "@system.vibrator";
+
+export default {
+  private: {
+    deviceName: "设备",
+    deviceIcon: "💡",
+    deviceType: "light",
+    deviceOn: false,
+    brightness: 80,
+    temperature: 24,
+    volume: 50,
+    timerMinutes: 0,
+    timerOptions: [0, 15, 30, 60, 120]
+  },
+
+  onInit() {
+    // 从路由参数获取设备信息
+    const params = this.$app.$def.dataApp.params || {};
+    this.deviceName = params.name || "设备";
+    this.deviceIcon = params.icon || "💡";
+    this.deviceType = params.type || "light";
+    this.deviceOn = params.on || false;
+  },
+
+  onReady() {
+    this.loadDeviceSettings();
+  },
+
+  handleSwipe(e) {
+    if (e.direction === "right") {
+      vibrator.vibrate({ mode: "short" });
+      this.goBack();
+    }
+  },
+
+  loadDeviceSettings() {
+    const deviceKey = `device_${this.deviceName}`;
+    storage.get({
+      key: deviceKey,
+      default: "{}",
+      success: (data) => {
+        try {
+          const settings = JSON.parse(data);
+          this.brightness = settings.brightness || 80;
+          this.temperature = settings.temperature || 24;
+          this.volume = settings.volume || 50;
+          this.timerMinutes = settings.timerMinutes || 0;
+        } catch (e) {
+          console.log("Failed to parse device settings");
+        }
+      }
+    });
+  },
+
+  saveDeviceSettings() {
+    const deviceKey = `device_${this.deviceName}`;
+    const settings = {
+      brightness: this.brightness,
+      temperature: this.temperature,
+      volume: this.volume,
+      timerMinutes: this.timerMinutes
+    };
+    
+    storage.set({
+      key: deviceKey,
+      value: JSON.stringify(settings)
+    });
+  },
+
+  togglePower() {
+    vibrator.vibrate({ mode: "short" });
+    this.deviceOn = !this.deviceOn;
+    
+    prompt.showToast({
+      message: `${this.deviceName}已${this.deviceOn ? '开启' : '关闭'}`
+    });
+    
+    // 更新设备状态到全局存储
+    this.updateGlobalDeviceState();
+  },
+
+  updateGlobalDeviceState() {
+    storage.get({
+      key: "deviceStates",
+      default: "{}",
+      success: (data) => {
+        try {
+          let states = JSON.parse(data);
+          // 这里需要根据设备名称找到对应的ID
+          // 简化处理，直接保存设备状态
+          states[this.deviceName] = this.deviceOn;
+          
+          storage.set({
+            key: "deviceStates",
+            value: JSON.stringify(states)
+          });
+        } catch (e) {
+          console.log("Failed to update global device state");
+        }
+      }
+    });
+  },
+
+  increaseTemp() {
+    if (this.temperature < 30) {
+      vibrator.vibrate({ mode: "short" });
+      this.temperature++;
+      this.saveDeviceSettings();
+    }
+  },
+
+  decreaseTemp() {
+    if (this.temperature > 16) {
+      vibrator.vibrate({ mode: "short" });
+      this.temperature--;
+      this.saveDeviceSettings();
+    }
+  },
+
+  setTimer(minutes) {
+    vibrator.vibrate({ mode: "short" });
+    this.timerMinutes = minutes;
+    this.saveDeviceSettings();
+    
+    if (minutes > 0) {
+      prompt.showToast({
+        message: `定时器设置为${minutes}分钟`
+      });
+    } else {
+      prompt.showToast({
+        message: "定时器已关闭"
+      });
+    }
+  },
+
+  startBrightnessSlide(e) {
+    // 开始亮度滑动
+    this.isSliding = true;
+  },
+
+  moveBrightnessSlide(e) {
+    if (this.isSliding) {
+      // 计算新的亮度值
+      const newBrightness = Math.max(0, Math.min(100, Math.round(e.touches[0].clientX / 1.4)));
+      if (newBrightness !== this.brightness) {
+        this.brightness = newBrightness;
+        this.saveDeviceSettings();
+      }
+    }
+  },
+
+  startVolumeSlide(e) {
+    // 开始音量滑动
+    this.isSliding = true;
+  },
+
+  moveVolumeSlide(e) {
+    if (this.isSliding) {
+      // 计算新的音量值
+      const newVolume = Math.max(0, Math.min(100, Math.round(e.touches[0].clientX / 1.4)));
+      if (newVolume !== this.volume) {
+        this.volume = newVolume;
+        this.saveDeviceSettings();
+      }
+    }
+  },
+
+  goBack() {
+    router.back();
+  }
+};
+</script>
+
+<style>
+.control-page {
+  flex-direction: column;
+  background-color: #000000;
+  color: white;
+}
+
+.header {
+  justify-content: center;
+  align-items: center;
+  padding: 12px 16px;
+  height: 44px;
+}
+
+.page-title {
+  font-size: 16px;
+  font-weight: bold;
+  color: white;
+}
+
+.device-status {
+  flex-direction: column;
+  align-items: center;
+  padding: 20px;
+}
+
+.status-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 30px;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.device-icon {
+  font-size: 28px;
+}
+
+.status-text {
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.control-panel {
+  flex: 1;
+  padding: 0 16px;
+}
+
+.control-item {
+  flex-direction: column;
+  margin-bottom: 20px;
+  padding: 16px;
+  background-color: rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+}
+
+.control-label {
+  font-size: 14px;
+  color: white;
+  margin-bottom: 12px;
+}
+
+.power-switch {
+  align-self: center;
+}
+
+.switch-bg {
+  width: 60px;
+  height: 28px;
+  border-radius: 14px;
+  position: relative;
+}
+
+.switch-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background-color: white;
+  position: absolute;
+  top: 2px;
+}
+
+.slider-container {
+  width: 100%;
+}
+
+.slider-track {
+  width: 140px;
+  height: 4px;
+  background-color: rgba(255, 255, 255, 0.2);
+  border-radius: 2px;
+  position: relative;
+  align-self: center;
+}
+
+.slider-fill {
+  height: 4px;
+  background-color: #4CAF50;
+  border-radius: 2px;
+}
+
+.slider-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  background-color: white;
+  position: absolute;
+  top: -6px;
+}
+
+.temp-controls {
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+
+.temp-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  background-color: rgba(255, 255, 255, 0.1);
+  justify-content: center;
+  align-items: center;
+}
+
+.temp-text {
+  font-size: 20px;
+  color: white;
+  font-weight: bold;
+}
+
+.temp-display {
+  font-size: 24px;
+  color: white;
+  font-weight: bold;
+  margin: 0 20px;
+}
+
+.timer-options {
+  flex-direction: row;
+  justify-content: space-around;
+  flex-wrap: wrap;
+}
+
+.timer-btn {
+  width: 40px;
+  height: 28px;
+  border-radius: 14px;
+  justify-content: center;
+  align-items: center;
+  margin: 4px;
+}
+
+.timer-text {
+  font-size: 12px;
+  color: white;
+}
+</style>

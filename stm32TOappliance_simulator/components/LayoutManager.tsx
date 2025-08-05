@@ -1,9 +1,19 @@
 import React, { useState, useEffect } from 'react';
-import { Save, FolderOpen, Trash2, Download, Upload, Plus, Edit3, Calendar, Home } from 'lucide-react';
+import {
+  Save,
+  FolderOpen,
+  Trash2,
+  Download,
+  Upload,
+
+  Edit3,
+  Calendar,
+  Home,
+} from 'lucide-react';
 
 interface Device {
   id: string;
-  type: 'light' | 'air_conditioner' | 'fan' | 'tv' | 'sensor';
+  type: 'light' | 'air_conditioner' | 'fan' | 'tv' | 'sensor' | 'door' | 'window' | 'camera' | 'outlet';
   name: string;
   roomId: string;
   x: number;
@@ -101,9 +111,12 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
 
     const updatedLayouts = [...savedLayouts, newLayout];
     setSavedLayouts(updatedLayouts);
-    
+
     try {
-      localStorage.setItem('stm32_home_layouts', JSON.stringify(updatedLayouts));
+      localStorage.setItem(
+        'stm32_home_layouts',
+        JSON.stringify(updatedLayouts)
+      );
       setShowSaveDialog(false);
       setSaveForm({ name: '', description: '' });
       alert('布局保存成功！');
@@ -122,9 +135,14 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
 
   const deleteLayout = (layoutId: string) => {
     if (confirm('确定要删除这个布局吗？此操作不可撤销。')) {
-      const updatedLayouts = savedLayouts.filter(layout => layout.id !== layoutId);
+      const updatedLayouts = savedLayouts.filter(
+        (layout) => layout.id !== layoutId
+      );
       setSavedLayouts(updatedLayouts);
-      localStorage.setItem('stm32_home_layouts', JSON.stringify(updatedLayouts));
+      localStorage.setItem(
+        'stm32_home_layouts',
+        JSON.stringify(updatedLayouts)
+      );
     }
   };
 
@@ -150,7 +168,7 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
       try {
         const content = e.target?.result as string;
         const layout = JSON.parse(content) as LayoutConfig;
-        
+
         // 验证布局数据结构
         if (!layout.devices || !layout.rooms || !layout.name) {
           throw new Error('Invalid layout file format');
@@ -162,8 +180,11 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
 
         const updatedLayouts = [...savedLayouts, layout];
         setSavedLayouts(updatedLayouts);
-        localStorage.setItem('stm32_home_layouts', JSON.stringify(updatedLayouts));
-        
+        localStorage.setItem(
+          'stm32_home_layouts',
+          JSON.stringify(updatedLayouts)
+        );
+
         alert(`布局 "${layout.name}" 导入成功！`);
       } catch (error) {
         console.error('Failed to import layout:', error);
@@ -171,21 +192,24 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
       }
     };
     reader.readAsText(file);
-    
+
     // 清空input值，允许重复导入同一文件
     event.target.value = '';
   };
 
   const filteredLayouts = savedLayouts
-    .filter(layout => 
-      layout.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      layout.description.toLowerCase().includes(searchTerm.toLowerCase())
+    .filter(
+      (layout) =>
+        layout.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        layout.description.toLowerCase().includes(searchTerm.toLowerCase())
     )
     .sort((a, b) => {
       if (sortBy === 'name') {
         return a.name.localeCompare(b.name);
       } else {
-        return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+        return (
+          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+        );
       }
     });
 
@@ -204,8 +228,10 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
       {/* 左侧：操作面板 */}
       <div className="w-1/3 border-r border-gray-200 flex flex-col">
         <div className="p-6 border-b border-gray-200 bg-gray-50">
-          <h2 className="text-xl font-semibold text-gray-800 mb-4">布局管理器</h2>
-          
+          <h2 className="text-xl font-semibold text-gray-800 mb-4">
+            布局管理器
+          </h2>
+
           {/* 当前布局信息 */}
           <div className="bg-white rounded-lg p-4 mb-4 border border-gray-200">
             <h3 className="font-medium text-gray-800 mb-2">当前布局</h3>
@@ -230,7 +256,7 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
               <Save className="w-5 h-5" />
               <span>保存当前布局</span>
             </button>
-            
+
             <button
               onClick={() => setShowLoadDialog(true)}
               className="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
@@ -238,7 +264,7 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
               <FolderOpen className="w-5 h-5" />
               <span>加载已保存布局</span>
             </button>
-            
+
             <div className="relative">
               <input
                 type="file"
@@ -263,12 +289,17 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
           <h3 className="font-medium text-gray-800 mb-3">统计信息</h3>
           <div className="grid grid-cols-2 gap-4">
             <div className="bg-blue-50 rounded-lg p-3 text-center">
-              <div className="text-2xl font-bold text-blue-600">{savedLayouts.length}</div>
+              <div className="text-2xl font-bold text-blue-600">
+                {savedLayouts.length}
+              </div>
               <div className="text-sm text-blue-600">已保存布局</div>
             </div>
             <div className="bg-green-50 rounded-lg p-3 text-center">
               <div className="text-2xl font-bold text-green-600">
-                {savedLayouts.reduce((sum, layout) => sum + layout.metadata.deviceCount, 0)}
+                {savedLayouts.reduce(
+                  (sum, layout) => sum + layout.metadata.deviceCount,
+                  0
+                )}
               </div>
               <div className="text-sm text-green-600">总设备数</div>
             </div>
@@ -280,40 +311,60 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
       <div className="flex-1 flex flex-col">
         <div className="p-6 border-b border-gray-200 bg-gray-50">
           <h3 className="text-lg font-semibold text-gray-800 mb-4">布局预览</h3>
-          
+
           {devices.length > 0 || rooms.length > 0 ? (
             <div className="bg-white rounded-lg border border-gray-200 p-4">
               <div className="grid grid-cols-2 gap-6">
                 {/* 房间列表 */}
                 <div>
-                  <h4 className="font-medium text-gray-700 mb-3">房间 ({rooms.length})</h4>
+                  <h4 className="font-medium text-gray-700 mb-3">
+                    房间 ({rooms.length})
+                  </h4>
                   <div className="space-y-2 max-h-32 overflow-y-auto">
-                    {rooms.map(room => (
-                      <div key={room.id} className="flex items-center space-x-3 p-2 bg-gray-50 rounded">
-                        <div 
+                    {rooms.map((room) => (
+                      <div
+                        key={room.id}
+                        className="flex items-center space-x-3 p-2 bg-gray-50 rounded"
+                      >
+                        <div
                           className="w-4 h-4 rounded"
                           style={{ backgroundColor: room.color }}
                         />
-                        <span className="text-sm text-gray-700">{room.name}</span>
+                        <span className="text-sm text-gray-700">
+                          {room.name}
+                        </span>
                       </div>
                     ))}
                   </div>
                 </div>
-                
+
                 {/* 设备列表 */}
                 <div>
-                  <h4 className="font-medium text-gray-700 mb-3">设备 ({devices.length})</h4>
+                  <h4 className="font-medium text-gray-700 mb-3">
+                    设备 ({devices.length})
+                  </h4>
                   <div className="space-y-2 max-h-32 overflow-y-auto">
-                    {devices.map(device => {
-                      const room = rooms.find(r => r.id === device.roomId);
+                    {devices.map((device) => {
+                      const room = rooms.find((r) => r.id === device.roomId);
                       return (
-                        <div key={device.id} className="flex items-center space-x-3 p-2 bg-gray-50 rounded">
-                          <div className={`w-3 h-3 rounded-full ${
-                            device.status === 'on' ? 'bg-green-500' : 'bg-gray-400'
-                          }`} />
+                        <div
+                          key={device.id}
+                          className="flex items-center space-x-3 p-2 bg-gray-50 rounded"
+                        >
+                          <div
+                            className={`w-3 h-3 rounded-full ${
+                              device.status === 'on'
+                                ? 'bg-green-500'
+                                : 'bg-gray-400'
+                            }`}
+                          />
                           <div className="flex-1 min-w-0">
-                            <div className="text-sm text-gray-700 truncate">{device.name}</div>
-                            <div className="text-xs text-gray-500">{room?.name || '未分配'}</div>
+                            <div className="text-sm text-gray-700 truncate">
+                              {device.name}
+                            </div>
+                            <div className="text-xs text-gray-500">
+                              {room?.name || '未分配'}
+                            </div>
                           </div>
                         </div>
                       );
@@ -326,24 +377,35 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
             <div className="bg-white rounded-lg border border-gray-200 p-8 text-center">
               <Home className="w-16 h-16 mx-auto mb-4 text-gray-400" />
               <p className="text-gray-500 mb-2">当前没有房间和设备</p>
-              <p className="text-sm text-gray-400">请先在家庭平面图中添加房间和设备</p>
+              <p className="text-sm text-gray-400">
+                请先在家庭平面图中添加房间和设备
+              </p>
             </div>
           )}
         </div>
-        
+
         {/* 最近保存的布局 */}
         <div className="flex-1 p-6">
-          <h3 className="text-lg font-semibold text-gray-800 mb-4">最近保存的布局</h3>
-          
+          <h3 className="text-lg font-semibold text-gray-800 mb-4">
+            最近保存的布局
+          </h3>
+
           {savedLayouts.length > 0 ? (
             <div className="space-y-3">
-              {savedLayouts.slice(0, 3).map(layout => (
-                <div key={layout.id} className="bg-white rounded-lg border border-gray-200 p-4">
+              {savedLayouts.slice(0, 3).map((layout) => (
+                <div
+                  key={layout.id}
+                  className="bg-white rounded-lg border border-gray-200 p-4"
+                >
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
-                      <h4 className="font-medium text-gray-800">{layout.name}</h4>
+                      <h4 className="font-medium text-gray-800">
+                        {layout.name}
+                      </h4>
                       {layout.description && (
-                        <p className="text-sm text-gray-600 mt-1">{layout.description}</p>
+                        <p className="text-sm text-gray-600 mt-1">
+                          {layout.description}
+                        </p>
                       )}
                       <div className="flex items-center space-x-4 mt-2 text-xs text-gray-500">
                         <span className="flex items-center space-x-1">
@@ -371,7 +433,7 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
                   </div>
                 </div>
               ))}
-              
+
               {savedLayouts.length > 3 && (
                 <button
                   onClick={() => setShowLoadDialog(true)}
@@ -395,8 +457,10 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
       {showSaveDialog && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-96 max-w-full mx-4">
-            <h3 className="text-lg font-semibold text-gray-800 mb-4">保存布局</h3>
-            
+            <h3 className="text-lg font-semibold text-gray-800 mb-4">
+              保存布局
+            </h3>
+
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -405,27 +469,34 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
                 <input
                   type="text"
                   value={saveForm.name}
-                  onChange={(e) => setSaveForm(prev => ({ ...prev, name: e.target.value }))}
+                  onChange={(e) =>
+                    setSaveForm((prev) => ({ ...prev, name: e.target.value }))
+                  }
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   placeholder="输入布局名称"
                   maxLength={50}
                 />
               </div>
-              
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   描述信息
                 </label>
                 <textarea
                   value={saveForm.description}
-                  onChange={(e) => setSaveForm(prev => ({ ...prev, description: e.target.value }))}
+                  onChange={(e) =>
+                    setSaveForm((prev) => ({
+                      ...prev,
+                      description: e.target.value,
+                    }))
+                  }
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   placeholder="输入布局描述（可选）"
                   rows={3}
                   maxLength={200}
                 />
               </div>
-              
+
               <div className="bg-gray-50 rounded-lg p-3">
                 <div className="text-sm text-gray-600">
                   <div>房间数量: {rooms.length}</div>
@@ -433,7 +504,7 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
                 </div>
               </div>
             </div>
-            
+
             <div className="flex space-x-3 mt-6">
               <button
                 onClick={() => {
@@ -469,7 +540,7 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
                 ✕
               </button>
             </div>
-            
+
             {/* 搜索和排序 */}
             <div className="flex space-x-4 mb-4">
               <div className="flex-1">
@@ -490,12 +561,12 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
                 <option value="name">按名称排序</option>
               </select>
             </div>
-            
+
             {/* 布局列表 */}
             <div className="flex-1 overflow-y-auto">
               {filteredLayouts.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {filteredLayouts.map(layout => (
+                  {filteredLayouts.map((layout) => (
                     <div
                       key={layout.id}
                       className={`border rounded-lg p-4 cursor-pointer transition-colors ${
@@ -506,7 +577,9 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
                       onClick={() => setSelectedLayout(layout.id)}
                     >
                       <div className="flex items-start justify-between mb-2">
-                        <h4 className="font-medium text-gray-800">{layout.name}</h4>
+                        <h4 className="font-medium text-gray-800">
+                          {layout.name}
+                        </h4>
                         <div className="flex space-x-1">
                           <button
                             onClick={(e) => {
@@ -530,11 +603,13 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
                           </button>
                         </div>
                       </div>
-                      
+
                       {layout.description && (
-                        <p className="text-sm text-gray-600 mb-3">{layout.description}</p>
+                        <p className="text-sm text-gray-600 mb-3">
+                          {layout.description}
+                        </p>
                       )}
-                      
+
                       <div className="flex items-center justify-between text-xs text-gray-500">
                         <div className="flex items-center space-x-3">
                           <span>{layout.metadata.roomCount} 房间</span>
@@ -542,7 +617,7 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({
                         </div>
                         <span>{formatDate(layout.updatedAt)}</span>
                       </div>
-                      
+
                       {selectedLayout === layout.id && (
                         <button
                           onClick={(e) => {
