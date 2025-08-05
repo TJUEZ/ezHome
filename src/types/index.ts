@@ -3,10 +3,10 @@ export type DeviceType = 'light' | 'sensor' | 'camera' | 'speaker' | 'display' |
 
 // OneNet设备配置
 export interface OneNetDeviceConfig {
-  authorKey: string;  // 用户密钥
-  userId: string;     // 用户ID
-  productId: string;  // 产品ID
-  deviceName: string; // 设备名称
+  author_key: string;  // 用户密钥
+  user_id: string;     // 用户ID
+  product_id: string;  // 产品ID
+  device_name: string; // 设备名称
   version?: string;   // API版本
 }
 

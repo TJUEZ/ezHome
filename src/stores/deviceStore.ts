@@ -127,7 +127,7 @@ export const getOneNetDeviceByProductId = (productId: string): Device[] => {
   const { devices } = useDeviceStore.getState();
   return devices.filter(device => 
     device.isOneNetDevice === true && 
-    device.oneNetConfig?.productId === productId
+    device.oneNetConfig?.product_id === productId
   );
 };
 
@@ -135,5 +135,5 @@ export const validateOneNetDevice = (device: Device): boolean => {
   if (!device.isOneNetDevice) return true;
   
   const config = device.oneNetConfig;
-  return !!(config?.authorKey && config?.userId && config?.productId && config?.deviceName);
+  return !!(config?.author_key && config?.user_id && config?.product_id && config?.device_name);
 };
