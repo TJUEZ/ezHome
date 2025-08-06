@@ -1,0 +1,12 @@
+{
+  "deviceType": "watch",
+  "screenSize": {
+    "width": 192,
+    "height": 192
+  },
+  "features": {
+    "vibration": true,
+    "storage": true,
+    "network": true
+  }
+}

@@ -1,0 +1,293 @@
+<template>
+  <div class="scenes-page" @swipe="handleSwipe">
+    <div class="header">
+      <text class="page-title">场景模式</text>
+    </div>
+    
+    <div class="scenes-content">
+      <div for="{{scenes}}" class="scene-card" @click="activateScene($item)">
+        <div class="scene-icon-bg" style="background: {{ $item.color }}">
+          <text class="scene-icon">{{ $item.icon }}</text>
+        </div>
+        <text class="scene-name">{{ $item.name }}</text>
+        <text class="scene-desc">{{ $item.description }}</text>
+        <div if="{{$item.active}}" class="active-indicator">
+          <text class="active-text">已激活</text>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from "@system.router";
+import storage from "@system.storage";
+import prompt from "@system.prompt";
+import vibrator from "@system.vibrator";
+
+export default {
+  private: {
+    scenes: [
+      {
+        id: 1,
+        name: "回家模式",
+        icon: "🏠",
+        color: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+        description: "开启客厅灯和空调",
+        active: false,
+        devices: ["客厅灯", "空调"]
+      },
+      {
+        id: 2,
+        name: "睡眠模式",
+        icon: "🌙",
+        color: "linear-gradient(135deg, #2c3e50 0%, #34495e 100%)",
+        description: "关闭所有灯光",
+        active: false,
+        devices: ["所有灯光"]
+      },
+      {
+        id: 3,
+        name: "观影模式",
+        icon: "🎬",
+        color: "linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%)",
+        description: "开启电视，调暗灯光",
+        active: false,
+        devices: ["电视", "客厅灯"]
+      },
+      {
+        id: 4,
+        name: "离家模式",
+        icon: "🚪",
+        color: "linear-gradient(135deg, #74b9ff 0%, #0984e3 100%)",
+        description: "关闭所有设备",
+        active: false,
+        devices: ["所有设备"]
+      },
+      {
+        id: 5,
+        name: "工作模式",
+        icon: "💼",
+        color: "linear-gradient(135deg, #00b894 0%, #00a085 100%)",
+        description: "开启台灯和风扇",
+        active: false,
+        devices: ["台灯", "风扇"]
+      },
+      {
+        id: 6,
+        name: "聚会模式",
+        icon: "🎉",
+        color: "linear-gradient(135deg, #fd79a8 0%, #e84393 100%)",
+        description: "开启所有灯光和音响",
+        active: false,
+        devices: ["所有灯光", "音响"]
+      }
+    ]
+  },
+
+  onReady() {
+    this.loadActiveScene();
+  },
+
+  handleSwipe(e) {
+    if (e.direction === "right") {
+      vibrator.vibrate({ mode: "short" });
+      this.goBack();
+    }
+  },
+
+  loadActiveScene() {
+    storage.get({
+      key: "activeScene",
+      default: "0",
+      success: (data) => {
+        const activeSceneId = parseInt(data);
+        this.scenes = this.scenes.map(scene => ({
+          ...scene,
+          active: scene.id === activeSceneId
+        }));
+      }
+    });
+  },
+
+  activateScene(scene) {
+    vibrator.vibrate({ mode: "short" });
+    
+    // 清除之前的激活状态
+    this.scenes = this.scenes.map(s => ({
+      ...s,
+      active: s.id === scene.id
+    }));
+    
+    // 保存激活的场景
+    storage.set({
+      key: "activeScene",
+      value: scene.id.toString()
+    });
+    
+    // 显示激活消息
+    prompt.showToast({
+      message: `${scene.name}已激活`
+    });
+    
+    // 模拟设备控制
+    this.simulateDeviceControl(scene);
+  },
+
+  simulateDeviceControl(scene) {
+    // 这里可以添加实际的设备控制逻辑
+    console.log(`Activating scene: ${scene.name}`);
+    console.log(`Controlling devices: ${scene.devices.join(', ')}`);
+    
+    // 根据场景类型执行不同的设备控制
+    switch(scene.id) {
+      case 1: // 回家模式
+        this.updateDeviceStates({ lights: true, ac: true });
+        break;
+      case 2: // 睡眠模式
+        this.updateDeviceStates({ lights: false, ac: false });
+        break;
+      case 3: // 观影模式
+        this.updateDeviceStates({ tv: true, lights: "dim" });
+        break;
+      case 4: // 离家模式
+        this.updateDeviceStates({ all: false });
+        break;
+      case 5: // 工作模式
+        this.updateDeviceStates({ lights: true, fan: true });
+        break;
+      case 6: // 聚会模式
+        this.updateDeviceStates({ lights: true, speaker: true });
+        break;
+    }
+  },
+
+  updateDeviceStates(states) {
+    // 更新设备状态到存储
+    storage.get({
+      key: "deviceStates",
+      default: "{}",
+      success: (data) => {
+        try {
+          let deviceStates = JSON.parse(data);
+          
+          // 根据场景更新设备状态
+          if (states.all === false) {
+            // 关闭所有设备
+            Object.keys(deviceStates).forEach(key => {
+              deviceStates[key] = false;
+            });
+          } else {
+            // 根据具体状态更新
+            if (states.lights !== undefined) {
+              deviceStates[1] = states.lights; // 客厅灯
+              deviceStates[2] = states.lights; // 卧室灯
+            }
+            if (states.ac !== undefined) {
+              deviceStates[3] = states.ac; // 空调
+            }
+            if (states.tv !== undefined) {
+              deviceStates[4] = states.tv; // 电视
+            }
+            if (states.fan !== undefined) {
+              deviceStates[5] = states.fan; // 风扇
+            }
+            if (states.speaker !== undefined) {
+              deviceStates[7] = states.speaker; // 音响
+            }
+          }
+          
+          storage.set({
+            key: "deviceStates",
+            value: JSON.stringify(deviceStates)
+          });
+        } catch (e) {
+          console.log("Failed to update device states");
+        }
+      }
+    });
+  },
+
+  goBack() {
+    router.back();
+  }
+};
+</script>
+
+<style>
+.scenes-page {
+  flex-direction: column;
+  background-color: #000000;
+  color: white;
+}
+
+.header {
+  justify-content: center;
+  align-items: center;
+  padding: 12px 16px;
+  height: 44px;
+}
+
+.page-title {
+  font-size: 16px;
+  font-weight: bold;
+  color: white;
+}
+
+.scenes-content {
+  flex: 1;
+  padding: 8px 12px;
+  flex-direction: column;
+}
+
+.scene-card {
+  flex-direction: column;
+  align-items: center;
+  padding: 16px;
+  margin-bottom: 12px;
+  background-color: rgba(255, 255, 255, 0.05);
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  position: relative;
+}
+
+.scene-icon-bg {
+  width: 48px;
+  height: 48px;
+  border-radius: 24px;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.scene-icon {
+  font-size: 24px;
+}
+
+.scene-name {
+  font-size: 16px;
+  font-weight: bold;
+  color: white;
+  margin-bottom: 4px;
+}
+
+.scene-desc {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+  text-align: center;
+}
+
+.active-indicator {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background-color: #4CAF50;
+  border-radius: 8px;
+  padding: 2px 6px;
+}
+
+.active-text {
+  font-size: 10px;
+  color: white;
+}
+</style>

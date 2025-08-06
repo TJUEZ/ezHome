@@ -1,0 +1,341 @@
+<template>
+  <div class="settings-page" @swipe="handleSwipe">
+    <div class="header">
+      <text class="page-title">设置</text>
+    </div>
+    
+    <list class="settings-list">
+      <list-item class="setting-item" type="1">
+        <div class="setting-card" @click="toggleVibration">
+          <div class="setting-info">
+            <text class="setting-icon">📳</text>
+            <div class="setting-details">
+              <text class="setting-name">震动反馈</text>
+              <text class="setting-desc">操作时震动提醒</text>
+            </div>
+          </div>
+          <div class="setting-toggle">
+            <div class="toggle-switch" style="background-color: {{ vibrationEnabled ? '#4CAF50' : '#666' }}">
+              <div class="toggle-thumb" style="left: {{ vibrationEnabled ? '20px' : '2px' }}"></div>
+            </div>
+          </div>
+        </div>
+      </list-item>
+      
+      <list-item class="setting-item" type="1">
+        <div class="setting-card" @click="showNetworkSettings">
+          <div class="setting-info">
+            <text class="setting-icon">📶</text>
+            <div class="setting-details">
+              <text class="setting-name">网络设置</text>
+              <text class="setting-desc">配置WiFi连接</text>
+            </div>
+          </div>
+          <text class="setting-arrow">></text>
+        </div>
+      </list-item>
+      
+      <list-item class="setting-item" type="1">
+        <div class="setting-card" @click="showDeviceSettings">
+          <div class="setting-info">
+            <text class="setting-icon">🔧</text>
+            <div class="setting-details">
+              <text class="setting-name">设备管理</text>
+              <text class="setting-desc">添加或删除设备</text>
+            </div>
+          </div>
+          <text class="setting-arrow">></text>
+        </div>
+      </list-item>
+      
+      <list-item class="setting-item" type="1">
+        <div class="setting-card" @click="toggleAutoMode">
+          <div class="setting-info">
+            <text class="setting-icon">🤖</text>
+            <div class="setting-details">
+              <text class="setting-name">自动模式</text>
+              <text class="setting-desc">根据时间自动切换场景</text>
+            </div>
+          </div>
+          <div class="setting-toggle">
+            <div class="toggle-switch" style="background-color: {{ autoModeEnabled ? '#4CAF50' : '#666' }}">
+              <div class="toggle-thumb" style="left: {{ autoModeEnabled ? '20px' : '2px' }}"></div>
+            </div>
+          </div>
+        </div>
+      </list-item>
+      
+      <list-item class="setting-item" type="1">
+        <div class="setting-card" @click="showAbout">
+          <div class="setting-info">
+            <text class="setting-icon">ℹ️</text>
+            <div class="setting-details">
+              <text class="setting-name">关于应用</text>
+              <text class="setting-desc">版本信息和帮助</text>
+            </div>
+          </div>
+          <text class="setting-arrow">></text>
+        </div>
+      </list-item>
+      
+      <list-item class="setting-item" type="1">
+        <div class="setting-card" @click="resetSettings">
+          <div class="setting-info">
+            <text class="setting-icon">🔄</text>
+            <div class="setting-details">
+              <text class="setting-name">重置设置</text>
+              <text class="setting-desc">恢复默认配置</text>
+            </div>
+          </div>
+          <text class="setting-arrow">></text>
+        </div>
+      </list-item>
+    </list>
+  </div>
+</template>
+
+<script>
+import router from "@system.router";
+import storage from "@system.storage";
+import prompt from "@system.prompt";
+import vibrator from "@system.vibrator";
+
+export default {
+  private: {
+    vibrationEnabled: true,
+    autoModeEnabled: false
+  },
+
+  onReady() {
+    this.loadSettings();
+  },
+
+  handleSwipe(e) {
+    if (e.direction === "right") {
+      vibrator.vibrate({ mode: "short" });
+      this.goBack();
+    }
+  },
+
+  loadSettings() {
+    storage.get({
+      key: "appSettings",
+      default: "{}",
+      success: (data) => {
+        try {
+          const settings = JSON.parse(data);
+          this.vibrationEnabled = settings.vibrationEnabled !== false;
+          this.autoModeEnabled = settings.autoModeEnabled || false;
+        } catch (e) {
+          console.log("Failed to parse settings");
+        }
+      }
+    });
+  },
+
+  saveSettings() {
+    const settings = {
+      vibrationEnabled: this.vibrationEnabled,
+      autoModeEnabled: this.autoModeEnabled
+    };
+    
+    storage.set({
+      key: "appSettings",
+      value: JSON.stringify(settings)
+    });
+  },
+
+  toggleVibration() {
+    if (this.vibrationEnabled) {
+      vibrator.vibrate({ mode: "short" });
+    }
+    
+    this.vibrationEnabled = !this.vibrationEnabled;
+    this.saveSettings();
+    
+    prompt.showToast({
+      message: this.vibrationEnabled ? "震动反馈已开启" : "震动反馈已关闭"
+    });
+  },
+
+  toggleAutoMode() {
+    if (this.vibrationEnabled) {
+      vibrator.vibrate({ mode: "short" });
+    }
+    
+    this.autoModeEnabled = !this.autoModeEnabled;
+    this.saveSettings();
+    
+    prompt.showToast({
+      message: this.autoModeEnabled ? "自动模式已开启" : "自动模式已关闭"
+    });
+  },
+
+  showNetworkSettings() {
+    if (this.vibrationEnabled) {
+      vibrator.vibrate({ mode: "short" });
+    }
+    
+    prompt.showDialog({
+      title: "网络设置",
+      message: "当前连接: 家庭WiFi\n信号强度: 强",
+      buttons: [
+        { text: "确定", color: "#4CAF50" }
+      ]
+    });
+  },
+
+  showDeviceSettings() {
+    if (this.vibrationEnabled) {
+      vibrator.vibrate({ mode: "short" });
+    }
+    
+    prompt.showDialog({
+      title: "设备管理",
+      message: "已连接设备: 8个\n在线设备: 6个\n离线设备: 2个",
+      buttons: [
+        { text: "刷新", color: "#2196F3" },
+        { text: "确定", color: "#4CAF50" }
+      ]
+    });
+  },
+
+  showAbout() {
+    if (this.vibrationEnabled) {
+      vibrator.vibrate({ mode: "short" });
+    }
+    
+    prompt.showDialog({
+      title: "关于应用",
+      message: "智能家居控制 v1.0.0\n\n专为小米手环设计的智能家居控制应用，支持多种设备控制和场景模式。",
+      buttons: [
+        { text: "确定", color: "#4CAF50" }
+      ]
+    });
+  },
+
+  resetSettings() {
+    if (this.vibrationEnabled) {
+      vibrator.vibrate({ mode: "short" });
+    }
+    
+    prompt.showDialog({
+      title: "重置设置",
+      message: "确定要重置所有设置吗？此操作不可撤销。",
+      buttons: [
+        { text: "取消", color: "#666" },
+        { text: "确定", color: "#f44336" }
+      ],
+      success: (data) => {
+        if (data.index === 1) {
+          // 重置设置
+          storage.clear();
+          this.vibrationEnabled = true;
+          this.autoModeEnabled = false;
+          
+          prompt.showToast({
+            message: "设置已重置"
+          });
+        }
+      }
+    });
+  },
+
+  goBack() {
+    router.back();
+  }
+};
+</script>
+
+<style>
+.settings-page {
+  flex-direction: column;
+  background-color: #000000;
+  color: white;
+}
+
+.header {
+  justify-content: center;
+  align-items: center;
+  padding: 12px 16px;
+  height: 44px;
+}
+
+.page-title {
+  font-size: 16px;
+  font-weight: bold;
+  color: white;
+}
+
+.settings-list {
+  flex: 1;
+  padding: 0 12px;
+}
+
+.setting-item {
+  margin-bottom: 8px;
+}
+
+.setting-card {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  background-color: rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.setting-info {
+  flex-direction: row;
+  align-items: center;
+  flex: 1;
+}
+
+.setting-icon {
+  font-size: 20px;
+  margin-right: 12px;
+}
+
+.setting-details {
+  flex-direction: column;
+}
+
+.setting-name {
+  font-size: 14px;
+  color: white;
+  font-weight: bold;
+}
+
+.setting-desc {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+  margin-top: 2px;
+}
+
+.setting-toggle {
+  margin-left: 12px;
+}
+
+.toggle-switch {
+  width: 40px;
+  height: 20px;
+  border-radius: 10px;
+  position: relative;
+}
+
+.toggle-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  background-color: white;
+  position: absolute;
+  top: 2px;
+}
+
+.setting-arrow {
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.6);
+  margin-left: 12px;
+}
+</style>

@@ -1,0 +1,590 @@
+<template>
+  <div class="sensors-page">
+    <!-- 标题栏 -->
+    <div class="header">
+      <text class="title">传感器数据</text>
+      <div class="status-indicator {{ connectionStatus ? 'connected' : 'disconnected' }}">
+        <text class="status-text">{{ connectionStatus ? '已连接' : '未连接' }}</text>
+      </div>
+    </div>
+
+    <!-- 传感器数据列表 -->
+    <list class="sensor-list">
+      <!-- 加速度计数据 -->
+      <list-item class="sensor-item" type="1">
+        <div class="sensor-card">
+          <div class="sensor-header">
+            <text class="sensor-name">加速度计</text>
+            <text class="sensor-status {{ accelerometerData ? 'active' : 'inactive' }}">{{ accelerometerData ? '活跃' : '非活跃' }}</text>
+          </div>
+          <div class="sensor-data" if="{{ accelerometerData }}">
+            <div class="data-row">
+              <text class="data-label">X轴:</text>
+              <text class="data-value">{{ accelerometerData.acceleration.x.toFixed(2) }} m/s²</text>
+            </div>
+            <div class="data-row">
+              <text class="data-label">Y轴:</text>
+              <text class="data-value">{{ accelerometerData.acceleration.y.toFixed(2) }} m/s²</text>
+            </div>
+            <div class="data-row">
+              <text class="data-label">Z轴:</text>
+              <text class="data-value">{{ accelerometerData.acceleration.z.toFixed(2) }} m/s²</text>
+            </div>
+            <div class="data-row">
+              <text class="data-label">合成:</text>
+              <text class="data-value">{{ accelerometerData.magnitude.toFixed(2) }} m/s²</text>
+            </div>
+          </div>
+        </div>
+      </list-item>
+
+      <!-- 陀螺仪数据 -->
+      <list-item class="sensor-item" type="1">
+        <div class="sensor-card">
+          <div class="sensor-header">
+            <text class="sensor-name">陀螺仪</text>
+            <text class="sensor-status {{ gyroscopeData ? 'active' : 'inactive' }}">{{ gyroscopeData ? '活跃' : '非活跃' }}</text>
+          </div>
+          <div class="sensor-data" if="{{ gyroscopeData }}">
+            <div class="data-row">
+              <text class="data-label">X轴:</text>
+              <text class="data-value">{{ gyroscopeData.angularVelocity.x.toFixed(2) }} rad/s</text>
+            </div>
+            <div class="data-row">
+              <text class="data-label">Y轴:</text>
+              <text class="data-value">{{ gyroscopeData.angularVelocity.y.toFixed(2) }} rad/s</text>
+            </div>
+            <div class="data-row">
+              <text class="data-label">Z轴:</text>
+              <text class="data-value">{{ gyroscopeData.angularVelocity.z.toFixed(2) }} rad/s</text>
+            </div>
+          </div>
+        </div>
+      </list-item>
+
+      <!-- 心率数据 -->
+      <list-item class="sensor-item" type="1">
+        <div class="sensor-card">
+          <div class="sensor-header">
+            <text class="sensor-name">心率</text>
+            <text class="sensor-status {{ heartRateData ? 'active' : 'inactive' }}">{{ heartRateData ? '活跃' : '非活跃' }}</text>
+          </div>
+          <div class="sensor-data" if="{{ heartRateData }}">
+            <div class="data-row">
+              <text class="data-label">心率:</text>
+              <text class="data-value heart-rate">{{ heartRateData.bpm }} BPM</text>
+            </div>
+            <div class="data-row">
+              <text class="data-label">置信度:</text>
+              <text class="data-value">{{ (heartRateData.confidence * 100).toFixed(1) }}%</text>
+            </div>
+            <div class="data-row">
+              <text class="data-label">质量:</text>
+              <text class="data-value">{{ heartRateData.quality }}</text>
+            </div>
+          </div>
+        </div>
+      </list-item>
+
+      <!-- 电池信息 -->
+      <list-item class="sensor-item" type="1">
+        <div class="sensor-card">
+          <div class="sensor-header">
+            <text class="sensor-name">电池状态</text>
+            <text class="sensor-status active">{{ batteryLevel }}%</text>
+          </div>
+          <div class="battery-bar">
+            <div class="battery-fill" style="width: {{ batteryLevel }}%;"></div>
+          </div>
+        </div>
+      </list-item>
+
+      <!-- 数据传输统计 -->
+      <list-item class="sensor-item" type="1">
+        <div class="sensor-card">
+          <div class="sensor-header">
+            <text class="sensor-name">传输统计</text>
+            <text class="sensor-status active">实时</text>
+          </div>
+          <div class="sensor-data">
+            <div class="data-row">
+              <text class="data-label">发送包数:</text>
+              <text class="data-value">{{ transmissionStats.packetsSent }}</text>
+            </div>
+            <div class="data-row">
+              <text class="data-label">传输速率:</text>
+              <text class="data-value">{{ transmissionStats.dataRate }} Hz</text>
+            </div>
+            <div class="data-row">
+              <text class="data-label">最后更新:</text>
+              <text class="data-value">{{ lastUpdateTime }}</text>
+            </div>
+          </div>
+        </div>
+      </list-item>
+    </list>
+
+    <!-- 控制按钮 -->
+    <div class="control-buttons">
+      <div class="button {{ connectionStatus ? 'disconnect' : 'connect' }}" @click="toggleConnection">
+        <text class="button-text">{{ connectionStatus ? '断开连接' : '开始连接' }}</text>
+      </div>
+      <div class="button settings" @click="openSettings">
+        <text class="button-text">传感器设置</text>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from "@system.router";
+import prompt from "@system.prompt";
+import vibrator from "@system.vibrator";
+import bluetoothService from "../../common/bluetooth-service";
+
+export default {
+  private: {
+    connectionStatus: false,
+    accelerometerData: null,
+    gyroscopeData: null,
+    heartRateData: null,
+    batteryLevel: 85,
+    transmissionStats: {
+      packetsSent: 0,
+      dataRate: 10
+    },
+    lastUpdateTime: "--:--",
+    updateInterval: null
+  },
+
+  onInit() {
+    this.initializeBluetoothService();
+  },
+
+  onReady() {
+    this.startDataUpdates();
+  },
+
+  onDestroy() {
+    this.stopDataUpdates();
+  },
+
+  /**
+   * 初始化蓝牙服务
+   */
+  initializeBluetoothService() {
+    try {
+      // 设置蓝牙服务回调
+      bluetoothService.setCallback('onConnected', (device) => {
+        this.connectionStatus = true;
+        this.showToast('设备已连接: ' + device.deviceId);
+      });
+
+      bluetoothService.setCallback('onDisconnected', (device) => {
+        this.connectionStatus = false;
+        this.showToast('设备已断开连接');
+      });
+
+      bluetoothService.setCallback('onDataSent', (packet) => {
+        this.updateSensorData(packet);
+        this.transmissionStats.packetsSent++;
+        this.updateLastUpdateTime();
+      });
+
+      bluetoothService.setCallback('onError', (error) => {
+        this.showToast('蓝牙错误: ' + error.message);
+      });
+
+      console.log('蓝牙服务回调设置完成');
+    } catch (error) {
+      console.error('初始化蓝牙服务失败:', error);
+    }
+  },
+
+  /**
+   * 开始数据更新
+   */
+  startDataUpdates() {
+    this.updateInterval = setInterval(() => {
+      this.updateDisplayData();
+    }, 1000); // 每秒更新一次显示
+  },
+
+  /**
+   * 停止数据更新
+   */
+  stopDataUpdates() {
+    if (this.updateInterval) {
+      clearInterval(this.updateInterval);
+      this.updateInterval = null;
+    }
+  },
+
+  /**
+   * 更新显示数据
+   */
+  updateDisplayData() {
+    try {
+      const status = bluetoothService.getStatus();
+      this.connectionStatus = status.isConnected;
+      
+      // 获取最新传感器数据
+      this.accelerometerData = this.getLatestSensorData('accelerometer');
+      this.gyroscopeData = this.getLatestSensorData('gyroscope');
+      this.heartRateData = this.getLatestSensorData('heartRate');
+      
+      // 更新电池电量
+      this.batteryLevel = bluetoothService.getBatteryLevel();
+      
+      // 更新传输统计
+      this.transmissionStats.dataRate = status.sensorConfig?.dataTransmissionRate || 10;
+      
+    } catch (error) {
+      console.error('更新显示数据失败:', error);
+    }
+  },
+
+  /**
+   * 获取最新传感器数据
+   */
+  getLatestSensorData(type) {
+    try {
+      switch (type) {
+        case 'accelerometer':
+          return bluetoothService.getLatestAccelerometerData();
+        case 'gyroscope':
+          return bluetoothService.getLatestGyroscopeData();
+        case 'heartRate':
+          return bluetoothService.getLatestHeartRateData();
+        default:
+          return null;
+      }
+    } catch (error) {
+      console.error(`获取${type}数据失败:`, error);
+      return null;
+    }
+  },
+
+  /**
+   * 更新传感器数据
+   */
+  updateSensorData(packet) {
+    try {
+      if (packet.accelerometer) {
+        this.accelerometerData = packet.accelerometer;
+      }
+      if (packet.gyroscope) {
+        this.gyroscopeData = packet.gyroscope;
+      }
+      if (packet.heartRate) {
+        this.heartRateData = packet.heartRate;
+      }
+      if (packet.batteryLevel !== undefined) {
+        this.batteryLevel = packet.batteryLevel;
+      }
+    } catch (error) {
+      console.error('更新传感器数据失败:', error);
+    }
+  },
+
+  /**
+   * 更新最后更新时间
+   */
+  updateLastUpdateTime() {
+    const now = new Date();
+    const hours = now.getHours().toString().padStart(2, '0');
+    const minutes = now.getMinutes().toString().padStart(2, '0');
+    const seconds = now.getSeconds().toString().padStart(2, '0');
+    this.lastUpdateTime = `${hours}:${minutes}:${seconds}`;
+  },
+
+  /**
+   * 切换连接状态
+   */
+  toggleConnection() {
+    vibrator.vibrate({ mode: "short" });
+    
+    try {
+      if (this.connectionStatus) {
+        // 断开连接
+        this.disconnectDevice();
+      } else {
+        // 开始连接
+        this.startConnection();
+      }
+    } catch (error) {
+      this.showToast('操作失败: ' + error.message);
+    }
+  },
+
+  /**
+   * 开始连接
+   */
+  startConnection() {
+    try {
+      this.showToast('正在启动蓝牙广播...');
+      
+      // 启动蓝牙广播
+      bluetoothService.startAdvertising();
+      
+      // 模拟连接过程
+      setTimeout(() => {
+        // 模拟设备连接
+        const mockDevice = {
+          deviceId: 'ASTROBOX-PC-001',
+          name: 'AstroBox电脑端'
+        };
+        bluetoothService.onDeviceConnected(mockDevice);
+      }, 3000);
+      
+    } catch (error) {
+      console.error('启动连接失败:', error);
+      this.showToast('启动连接失败');
+    }
+  },
+
+  /**
+   * 断开设备
+   */
+  disconnectDevice() {
+    try {
+      this.showToast('正在断开连接...');
+      
+      // 模拟断开连接
+      setTimeout(() => {
+        const mockDevice = {
+          deviceId: 'ASTROBOX-PC-001'
+        };
+        bluetoothService.onDeviceDisconnected(mockDevice);
+      }, 1000);
+      
+    } catch (error) {
+      console.error('断开连接失败:', error);
+      this.showToast('断开连接失败');
+    }
+  },
+
+  /**
+   * 打开设置
+   */
+  openSettings() {
+    vibrator.vibrate({ mode: "short" });
+    
+    prompt.showDialog({
+      title: "传感器设置",
+      message: "传感器配置选项：\n\n• 采样率: 50Hz\n• 传输频率: 10Hz\n• 数据压缩: 关闭\n• 自动重连: 开启",
+      buttons: [
+        { text: "修改设置", color: "#2196F3" },
+        { text: "取消", color: "#666" }
+      ],
+      success: (data) => {
+        if (data.index === 0) {
+          this.showConfigDialog();
+        }
+      }
+    });
+  },
+
+  /**
+   * 显示配置对话框
+   */
+  showConfigDialog() {
+    prompt.showDialog({
+      title: "配置选项",
+      message: "请选择要修改的配置项：",
+      buttons: [
+        { text: "采样率设置", color: "#4CAF50" },
+        { text: "传输设置", color: "#FF9800" },
+        { text: "取消", color: "#666" }
+      ],
+      success: (data) => {
+        if (data.index === 0) {
+          this.showToast('采样率设置功能开发中...');
+        } else if (data.index === 1) {
+          this.showToast('传输设置功能开发中...');
+        }
+      }
+    });
+  },
+
+  /**
+   * 显示提示信息
+   */
+  showToast(message) {
+    prompt.showToast({
+      message: message,
+      duration: 2000
+    });
+  },
+
+  /**
+   * 返回上一页
+   */
+  goBack() {
+    router.back();
+  }
+};
+</script>
+
+<style>
+.sensors-page {
+  flex-direction: column;
+  background-color: #000000;
+  padding: 8px;
+  height: 100%;
+}
+
+.header {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  margin-bottom: 8px;
+}
+
+.title {
+  font-size: 18px;
+  color: #ffffff;
+  font-weight: bold;
+}
+
+.status-indicator {
+  padding: 4px 8px;
+  border-radius: 12px;
+  background-color: #333333;
+}
+
+.status-indicator.connected {
+  background-color: #4CAF50;
+}
+
+.status-indicator.disconnected {
+  background-color: #F44336;
+}
+
+.status-text {
+  font-size: 12px;
+  color: #ffffff;
+}
+
+.sensor-list {
+  flex: 1;
+  margin-bottom: 8px;
+}
+
+.sensor-item {
+  margin-bottom: 8px;
+}
+
+.sensor-card {
+  background-color: #1a1a1a;
+  border-radius: 8px;
+  padding: 12px;
+  border: 1px solid #333333;
+}
+
+.sensor-header {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.sensor-name {
+  font-size: 14px;
+  color: #ffffff;
+  font-weight: bold;
+}
+
+.sensor-status {
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 8px;
+  background-color: #333333;
+  color: #cccccc;
+}
+
+.sensor-status.active {
+  background-color: #4CAF50;
+  color: #ffffff;
+}
+
+.sensor-status.inactive {
+  background-color: #666666;
+  color: #cccccc;
+}
+
+.sensor-data {
+  flex-direction: column;
+}
+
+.data-row {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.data-label {
+  font-size: 12px;
+  color: #cccccc;
+}
+
+.data-value {
+  font-size: 12px;
+  color: #ffffff;
+  font-weight: bold;
+}
+
+.data-value.heart-rate {
+  color: #FF5722;
+  font-size: 14px;
+}
+
+.battery-bar {
+  height: 8px;
+  background-color: #333333;
+  border-radius: 4px;
+  margin-top: 8px;
+  overflow: hidden;
+}
+
+.battery-fill {
+  height: 100%;
+  background-color: #4CAF50;
+  transition: width 0.3s ease;
+}
+
+.control-buttons {
+  flex-direction: row;
+  justify-content: space-between;
+  padding: 8px 0;
+}
+
+.button {
+  flex: 1;
+  height: 40px;
+  border-radius: 20px;
+  justify-content: center;
+  align-items: center;
+  margin: 0 4px;
+}
+
+.button.connect {
+  background-color: #4CAF50;
+}
+
+.button.disconnect {
+  background-color: #F44336;
+}
+
+.button.settings {
+  background-color: #2196F3;
+}
+
+.button-text {
+  font-size: 14px;
+  color: #ffffff;
+  font-weight: bold;
+}
+</style>

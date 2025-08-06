@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>语音识别测试</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .test-container {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+        }
+        .test-section {
+            margin-bottom: 25px;
+            padding: 20px;
+            border: 2px solid #ecf0f1;
+            border-radius: 10px;
+        }
+        .test-section h3 {
+            color: #34495e;
+            margin-top: 0;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            font-weight: bold;
+        }
+        .status.success { background: #d5f4e6; color: #27ae60; }
+        .status.error { background: #fadbd8; color: #e74c3c; }
+        .status.warning { background: #fef9e7; color: #f39c12; }
+        .status.info { background: #ebf3fd; color: #3498db; }
+        button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+        }
+        button:hover {
+            background: #2980b9;
+        }
+        button:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+        }
+        .result-box {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            padding: 15px;
+            margin: 10px 0;
+            min-height: 50px;
+        }
+        .back-link {
+            display: inline-block;
+            margin-top: 20px;
+            color: #3498db;
+            text-decoration: none;
+        }
+        .back-link:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>🎤 语音识别测试工具</h1>
+        
+        <!-- 浏览器支持检测 -->
+        <div class="test-section">
+            <h3>1. 浏览器支持检测</h3>
+            <div id="browserSupport" class="status info">检测中...</div>
+            <button onclick="checkBrowserSupport()">重新检测</button>
+        </div>
+        
+        <!-- 麦克风权限检测 -->
+        <div class="test-section">
+            <h3>2. 麦克风权限检测</h3>
+            <div id="microphonePermission" class="status info">未检测</div>
+            <button onclick="checkMicrophonePermission()">检测麦克风权限</button>
+        </div>
+        
+        <!-- 网络环境检测 -->
+        <div class="test-section">
+            <h3>3. 网络环境检测</h3>
+            <div id="networkEnvironment" class="status info">检测中...</div>
+            <button onclick="checkNetworkEnvironment()">重新检测</button>
+        </div>
+        
+        <!-- 语音识别测试 -->
+        <div class="test-section">
+            <h3>4. 语音识别测试</h3>
+            <div id="speechStatus" class="status info">点击开始测试</div>
+            <button id="speechTestBtn" onclick="testSpeechRecognition()">开始语音测试</button>
+            <div class="result-box" id="speechResult">识别结果将显示在这里...</div>
+        </div>
+        
+        <!-- 诊断建议 -->
+        <div class="test-section">
+            <h3>5. 诊断建议</h3>
+            <div id="diagnosticSuggestions" class="result-box">完成上述测试后，这里将显示诊断建议...</div>
+        </div>
+        
+        <a href="index.html" class="back-link">← 返回主应用</a>
+    </div>
+    
+    <script>
+        let recognition = null;
+        let isTestingVoice = false;
+        
+        // 页面加载时自动检测
+        window.onload = function() {
+            checkBrowserSupport();
+            checkNetworkEnvironment();
+        };
+        
+        // 检测浏览器支持
+        function checkBrowserSupport() {
+            const supportDiv = document.getElementById('browserSupport');
+            
+            if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+                supportDiv.className = 'status success';
+                supportDiv.textContent = '✅ 浏览器支持语音识别';
+                
+                // 初始化语音识别
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                recognition = new SpeechRecognition();
+                recognition.continuous = false;
+                recognition.interimResults = false;
+                recognition.lang = 'zh-CN';
+            } else {
+                supportDiv.className = 'status error';
+                supportDiv.textContent = '❌ 浏览器不支持语音识别，请使用Chrome、Edge或Safari';
+            }
+            
+            updateDiagnosticSuggestions();
+        }
+        
+        // 检测麦克风权限
+        function checkMicrophonePermission() {
+            const permissionDiv = document.getElementById('microphonePermission');
+            permissionDiv.className = 'status info';
+            permissionDiv.textContent = '🔍 正在检测麦克风权限...';
+            
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                navigator.mediaDevices.getUserMedia({ audio: true })
+                    .then(function(stream) {
+                        permissionDiv.className = 'status success';
+                        permissionDiv.textContent = '✅ 麦克风权限正常';
+                        
+                        // 停止流以释放资源
+                        stream.getTracks().forEach(track => track.stop());
+                        updateDiagnosticSuggestions();
+                    })
+                    .catch(function(error) {
+                        permissionDiv.className = 'status error';
+                        permissionDiv.textContent = `❌ 麦克风权限被拒绝: ${error.message}`;
+                        updateDiagnosticSuggestions();
+                    });
+            } else {
+                permissionDiv.className = 'status error';
+                permissionDiv.textContent = '❌ 浏览器不支持媒体设备访问';
+                updateDiagnosticSuggestions();
+            }
+        }
+        
+        // 检测网络环境
+        function checkNetworkEnvironment() {
+            const networkDiv = document.getElementById('networkEnvironment');
+            
+            const protocol = location.protocol;
+            const hostname = location.hostname;
+            
+            if (protocol === 'https:' || hostname === 'localhost' || hostname === '127.0.0.1') {
+                networkDiv.className = 'status success';
+                networkDiv.textContent = `✅ 网络环境正常 (${protocol}//${hostname})`;
+            } else {
+                networkDiv.className = 'status warning';
+                networkDiv.textContent = `⚠️ 建议使用HTTPS或本地环境 (当前: ${protocol}//${hostname})`;
+            }
+            
+            updateDiagnosticSuggestions();
+        }
+        
+        // 测试语音识别
+        function testSpeechRecognition() {
+            if (!recognition) {
+                document.getElementById('speechStatus').className = 'status error';
+                document.getElementById('speechStatus').textContent = '❌ 语音识别不可用';
+                return;
+            }
+            
+            if (isTestingVoice) {
+                stopSpeechTest();
+                return;
+            }
+            
+            const statusDiv = document.getElementById('speechStatus');
+            const resultDiv = document.getElementById('speechResult');
+            const testBtn = document.getElementById('speechTestBtn');
+            
+            isTestingVoice = true;
+            testBtn.textContent = '停止测试';
+            statusDiv.className = 'status info';
+            statusDiv.textContent = '🎤 正在启动语音识别...';
+            resultDiv.textContent = '请说话...';
+            
+            // 设置事件处理器
+            recognition.onstart = function() {
+                statusDiv.className = 'status success';
+                statusDiv.textContent = '🎤 正在监听，请说话...';
+            };
+            
+            recognition.onresult = function(event) {
+                const result = event.results[0][0].transcript;
+                const confidence = event.results[0][0].confidence;
+                
+                statusDiv.className = 'status success';
+                statusDiv.textContent = '✅ 识别成功！';
+                resultDiv.innerHTML = `
+                    <strong>识别结果:</strong> ${result}<br>
+                    <strong>置信度:</strong> ${(confidence * 100).toFixed(1)}%
+                `;
+            };
+            
+            recognition.onerror = function(event) {
+                statusDiv.className = 'status error';
+                statusDiv.textContent = `❌ 识别错误: ${event.error}`;
+                resultDiv.textContent = `错误详情: ${event.error}`;
+                stopSpeechTest();
+            };
+            
+            recognition.onend = function() {
+                stopSpeechTest();
+            };
+            
+            try {
+                recognition.start();
+            } catch (error) {
+                statusDiv.className = 'status error';
+                statusDiv.textContent = `❌ 启动失败: ${error.message}`;
+                stopSpeechTest();
+            }
+        }
+        
+        // 停止语音测试
+        function stopSpeechTest() {
+            isTestingVoice = false;
+            document.getElementById('speechTestBtn').textContent = '开始语音测试';
+            
+            if (recognition) {
+                try {
+                    recognition.stop();
+                } catch (error) {
+                    console.log('停止识别时出错:', error);
+                }
+            }
+        }
+        
+        // 更新诊断建议
+        function updateDiagnosticSuggestions() {
+            const suggestionsDiv = document.getElementById('diagnosticSuggestions');
+            const suggestions = [];
+            
+            // 检查各项状态
+            const browserSupport = document.getElementById('browserSupport');
+            const micPermission = document.getElementById('microphonePermission');
+            const networkEnv = document.getElementById('networkEnvironment');
+            
+            if (browserSupport.className.includes('error')) {
+                suggestions.push('• 请使用支持语音识别的浏览器（Chrome、Edge、Safari）');
+            }
+            
+            if (micPermission.className.includes('error')) {
+                suggestions.push('• 请允许麦克风权限，并刷新页面重试');
+                suggestions.push('• 检查麦克风设备是否正常工作');
+                suggestions.push('• 确保没有其他应用占用麦克风');
+            }
+            
+            if (networkEnv.className.includes('warning')) {
+                suggestions.push('• 建议在HTTPS环境下使用语音识别功能');
+                suggestions.push('• 或者在本地环境（localhost）下测试');
+            }
+            
+            if (suggestions.length === 0) {
+                suggestions.push('✅ 所有检测项目正常，语音识别应该可以正常工作');
+                suggestions.push('• 如果仍有问题，请尝试重启浏览器');
+                suggestions.push('• 确保网络连接稳定');
+            }
+            
+            suggestionsDiv.innerHTML = suggestions.join('<br>');
+        }
+    </script>
+</body>
+</html>
