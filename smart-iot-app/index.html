@@ -129,6 +129,10 @@
                                     <span class="command-item">👎 向下拇指 - 关灯</span>
                                     <span class="command-item">✋ 张开手掌 - 刷新</span>
                                 </div>
+                                <button id="gestureTrainButton" class="train-button" onclick="openGestureTraining()">
+                                    <i class="fas fa-graduation-cap"></i>
+                                    训练手势
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -186,6 +190,69 @@
             <i class="fas fa-info-circle"></i>
             <span id="messageText"></span>
         </div>
+
+        <!-- 手势训练模态框 -->
+        <div id="gestureTrainingModal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2><i class="fas fa-graduation-cap"></i> 手势训练</h2>
+                    <span class="close" onclick="closeGestureTraining()">&times;</span>
+                </div>
+                <div class="modal-body">
+                    <div class="training-step" id="gestureSelection">
+                        <h3>选择要训练的手势</h3>
+                        <div class="gesture-options">
+                            <button class="gesture-option" data-gesture="thumbs_up">
+                                <i class="fas fa-thumbs-up"></i>
+                                <span>竖起拇指 (开灯)</span>
+                            </button>
+                            <button class="gesture-option" data-gesture="thumbs_down">
+                                <i class="fas fa-thumbs-down"></i>
+                                <span>向下拇指 (关灯)</span>
+                            </button>
+                            <button class="gesture-option" data-gesture="open_palm">
+                                <i class="fas fa-hand-paper"></i>
+                                <span>张开手掌 (刷新)</span>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="training-step" id="gestureRecording" style="display: none;">
+                        <h3 id="recordingTitle">训练手势: <span id="selectedGestureName"></span></h3>
+                        <div class="recording-area">
+                            <video id="trainingVideo" class="training-video" autoplay muted></video>
+                            <canvas id="trainingCanvas" class="training-canvas"></canvas>
+                        </div>
+                        <div class="recording-controls">
+                            <div class="recording-progress">
+                                <span>已录制: <span id="recordedCount">0</span> / 10 次</span>
+                                <div class="progress-bar">
+                                    <div id="progressFill" class="progress-fill"></div>
+                                </div>
+                            </div>
+                            <button id="recordButton" class="record-button" onclick="toggleRecording()">
+                                <i class="fas fa-circle"></i>
+                                <span>开始录制</span>
+                            </button>
+                            <button id="finishTrainingButton" class="finish-button" onclick="finishTraining()" style="display: none;">
+                                <i class="fas fa-check"></i>
+                                完成训练
+                            </button>
+                        </div>
+                        <div class="training-instructions">
+                            <p>请按照以下步骤进行训练：</p>
+                            <ol>
+                                <li>将手放在摄像头前</li>
+                                <li>做出选定的手势</li>
+                                <li>点击"开始录制"按钮</li>
+                                <li>保持手势3秒钟</li>
+                                <li>重复10次以提高识别准确率</li>
+                            </ol>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- JavaScript模块 -->
@@ -193,6 +260,7 @@
     <script src="voice.js"></script>
     <script src="gesture.js"></script>
     <script src="motion.js"></script>
+    <script src="gesture-training.js"></script>
     <script src="smart-control-manager.js"></script>
     <script src="main.js"></script>
 </body>

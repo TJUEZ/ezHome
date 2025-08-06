@@ -8,7 +8,6 @@ import path from 'path';
 import authRoutes from './routes/auth.js';
 import dotenv from 'dotenv';
 import { fileURLToPath } from 'url';
-import authRoutes from './routes/auth.js';
 
 // for esm mode
 const __filename = fileURLToPath(import.meta.url);

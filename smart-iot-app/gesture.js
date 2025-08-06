@@ -8,45 +8,48 @@ let gestureStatus = null;
 let gestureCanvas = null;
 let gestureCtx = null;
 
-// 手势命令映射
+// 手势命令映射 - 借鉴语音功能的简洁设计
 const GESTURE_COMMANDS = {
-  thumbs_up: () => executeGestureCommand("开灯"),
-  thumbs_down: () => executeGestureCommand("关灯"),
-  open_palm: () => executeGestureCommand("刷新"),
-  peace: () => executeGestureCommand("状态"),
-  fist: () => executeGestureCommand("停止"),
+  thumbs_up: () => executeGestureCommand("thumbs_up"),
+  thumbs_down: () => executeGestureCommand("thumbs_down"),
+  open_palm: () => executeGestureCommand("open_palm"),
+  peace: () => executeGestureCommand("peace"),
+  fist: () => executeGestureCommand("fist"),
 };
 
-// 执行手势命令
-function executeGestureCommand(command) {
-  console.log(`执行手势命令: ${command}`);
+// 执行手势命令 - 直接调用main.js中的统一函数，借鉴语音功能的设计
+function executeGestureCommand(gestureType) {
+  console.log(`手势识别执行命令: ${gestureType}`);
 
-  // 调用智能控制管理器的命令执行函数
-  if (
-    typeof window.smartControlManager !== "undefined" &&
-    window.smartControlManager.executeVoiceCommand
-  ) {
-    window.smartControlManager.executeVoiceCommand(command);
+  // 确保main.js已加载并且函数可用
+  if (typeof window.executeGestureCommand === "function") {
+    console.log(`调用全局executeGestureCommand函数: ${gestureType}`);
+    window.executeGestureCommand(gestureType);
   } else {
-    // 备用方案：直接执行设备控制
-    switch (command) {
-      case "开灯":
-        if (typeof toggleLED === "function") toggleLED(true);
+    console.error("executeGestureCommand 函数未定义，尝试直接执行命令");
+    
+    // 备用方案：直接执行命令逻辑
+    switch (gestureType) {
+      case "thumbs_up":
+        if (typeof window.toggleLED === "function" && !window.deviceState?.led) {
+          window.toggleLED();
+          console.log("备用方案: 执行开灯命令");
+        }
         break;
-      case "关灯":
-        if (typeof toggleLED === "function") toggleLED(false);
+      case "thumbs_down":
+        if (typeof window.toggleLED === "function" && window.deviceState?.led) {
+          window.toggleLED();
+          console.log("备用方案: 执行关灯命令");
+        }
         break;
-      case "刷新":
-        if (typeof fetchDeviceData === "function") fetchDeviceData();
-        break;
-      case "状态":
-        console.log("显示设备状态");
-        break;
-      case "停止":
-        if (gestureRecognition) gestureRecognition.stopGestureRecognition();
+      case "open_palm":
+        if (typeof window.refreshData === "function") {
+          window.refreshData();
+          console.log("备用方案: 执行刷新命令");
+        }
         break;
       default:
-        console.log(`未知命令: ${command}`);
+        console.log(`备用方案: 未知手势命令 ${gestureType}`);
     }
   }
 }
@@ -96,7 +99,16 @@ class GestureRecognition {
 
       // 检查MediaPipe是否加载
       if (typeof Hands === "undefined") {
+        console.error("MediaPipe Hands 库未加载，请检查script标签");
         throw new Error("MediaPipe Hands 库未加载");
+      }
+
+      // 确保视频元素存在
+      if (!this.video) {
+        this.video = document.getElementById("gestureVideo");
+        if (!this.video) {
+          throw new Error("视频元素未找到");
+        }
       }
 
       // 初始化 MediaPipe Hands
@@ -109,7 +121,7 @@ class GestureRecognition {
             `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
           ];
           
-          // 优先使用unpkg CDN
+          console.log(`加载MediaPipe文件: ${file} 从 ${cdnUrls[0]}`);
           return cdnUrls[0];
         },
       });
@@ -124,6 +136,9 @@ class GestureRecognition {
 
       // 设置结果处理回调
       this.hands.onResults(this.onResults.bind(this));
+
+      // 等待MediaPipe完全初始化
+      await new Promise((resolve) => setTimeout(resolve, 1000));
 
       this.isInitialized = true;
       console.log("MediaPipe Hands 初始化完成");
@@ -150,6 +165,15 @@ class GestureRecognition {
       this.isStarting = true;
       console.log("启动手势识别...");
 
+      // 检查必要的DOM元素
+      this.video = document.getElementById("gestureVideo");
+      this.canvas = document.getElementById("gestureCanvas");
+      
+      if (!this.video || !this.canvas) {
+        console.error("必要的DOM元素未找到", { gestureVideo: !!this.video, gestureCanvas: !!this.canvas });
+        throw new Error("缺少必要的DOM元素: gestureVideo 或 gestureCanvas");
+      }
+
       // 先停止之前的资源
       await this.cleanupResources();
 
@@ -161,80 +185,29 @@ class GestureRecognition {
         }
       }
 
-      // 检查摄像头是否被其他应用占用
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      const videoDevices = devices.filter(
-        (device) => device.kind === "videoinput"
-      );
-
-      if (videoDevices.length === 0) {
-        throw new Error("未找到可用的摄像头设备");
-      }
-
-      // 获取摄像头权限，添加重试机制
-      let stream = null;
-      for (let i = 0; i < this.maxRetries; i++) {
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: {
-              width: { ideal: 640 },
-              height: { ideal: 480 },
-              facingMode: "user",
-            },
-          });
-          break;
-        } catch (retryError) {
-          console.warn(
-            `摄像头访问重试 ${i + 1}/${this.maxRetries}:`,
-            retryError.message
-          );
-          if (i === this.maxRetries - 1) {
-            throw retryError;
-          }
-          // 等待一段时间后重试
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-        }
-      }
-
+      // 获取摄像头流
+      const stream = await this.getCameraStream();
       this.currentStream = stream;
 
-      if (this.video) {
-        this.video.srcObject = stream;
-
-        // 等待视频加载
-        await new Promise((resolve, reject) => {
-          const timeout = setTimeout(() => {
-            reject(new Error("视频加载超时"));
-          }, 5000);
-
-          this.video.onloadedmetadata = () => {
-            clearTimeout(timeout);
-            resolve();
-          };
-        });
-
-        await this.video.play();
-
-        // 初始化摄像头
-        if (typeof Camera !== "undefined") {
-          this.camera = new Camera(this.video, {
-            onFrame: async () => {
-              if (this.hands && this.isActive) {
-                try {
-                  await this.hands.send({ image: this.video });
-                } catch (frameError) {
-                  console.warn("处理视频帧失败:", frameError);
-                }
+      // 初始化摄像头
+      if (typeof Camera !== "undefined") {
+        this.camera = new Camera(this.video, {
+          onFrame: async () => {
+            if (this.hands && this.isActive) {
+              try {
+                await this.hands.send({ image: this.video });
+              } catch (frameError) {
+                console.warn("处理视频帧失败:", frameError);
               }
-            },
-            width: 640,
-            height: 480,
-          });
-          this.camera.start();
-        } else {
-          // 备用方案：使用requestAnimationFrame
-          this.startVideoProcessing();
-        }
+            }
+          },
+          width: 640,
+          height: 480,
+        });
+        this.camera.start();
+      } else {
+        // 备用方案：使用requestAnimationFrame
+        this.startVideoProcessing();
       }
 
       this.isActive = true;
@@ -268,6 +241,97 @@ class GestureRecognition {
       return false;
     } finally {
       this.isStarting = false;
+    }
+  }
+
+  // 获取摄像头流
+  async getCameraStream() {
+    try {
+      if (this.currentStream) {
+        console.log("使用现有摄像头流");
+        return this.currentStream;
+      }
+
+      console.log("请求摄像头权限...");
+
+      // 检查浏览器支持
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error("浏览器不支持摄像头访问");
+      }
+
+      // 检查摄像头设备
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const videoDevices = devices.filter(
+        (device) => device.kind === "videoinput"
+      );
+
+      if (videoDevices.length === 0) {
+        throw new Error("未找到可用的摄像头设备");
+      }
+
+      const constraints = {
+        video: {
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+          facingMode: "user",
+        },
+        audio: false,
+      };
+
+      // 获取摄像头权限，添加重试机制
+      let stream = null;
+      for (let i = 0; i < this.maxRetries; i++) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(constraints);
+          break;
+        } catch (retryError) {
+          console.warn(
+            `摄像头访问重试 ${i + 1}/${this.maxRetries}:`,
+            retryError.message
+          );
+          if (i === this.maxRetries - 1) {
+            throw retryError;
+          }
+          // 等待一段时间后重试
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        }
+      }
+      
+      if (!this.video) {
+        throw new Error("视频元素未找到");
+      }
+      
+      this.video.srcObject = stream;
+
+      // 等待视频加载
+      await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          reject(new Error("视频加载超时"));
+        }, 5000);
+        
+        const onLoadedMetadata = () => {
+          clearTimeout(timeout);
+          this.video.removeEventListener('loadedmetadata', onLoadedMetadata);
+          this.video.removeEventListener('error', onError);
+          this.video.play().then(resolve).catch(reject);
+        };
+        
+        const onError = () => {
+          clearTimeout(timeout);
+          this.video.removeEventListener('loadedmetadata', onLoadedMetadata);
+          this.video.removeEventListener('error', onError);
+          reject(new Error("视频加载失败"));
+        };
+        
+        this.video.addEventListener('loadedmetadata', onLoadedMetadata);
+        this.video.addEventListener('error', onError);
+      });
+
+      console.log("摄像头权限获取成功，视频尺寸:", this.video.videoWidth, "x", this.video.videoHeight);
+      return stream;
+    } catch (error) {
+      console.error("获取摄像头权限失败:", error);
+      throw error;
     }
   }
 
@@ -345,32 +409,74 @@ class GestureRecognition {
   // MediaPipe结果处理
   onResults(results) {
     try {
-      if (!this.canvas || !this.ctx) return;
+      // 确保Canvas和Context存在
+      if (!this.canvas) {
+        this.canvas = document.getElementById("gestureCanvas");
+      }
+      if (!this.canvas) {
+        console.warn("Canvas元素未找到");
+        return;
+      }
+      
+      const ctx = this.canvas.getContext("2d");
+      if (!ctx) {
+        console.warn("无法获取Canvas 2D上下文");
+        return;
+      }
 
-      // 清除画布
-      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      // 设置Canvas尺寸
+      if (results.image) {
+        this.canvas.width = results.image.width || 640;
+        this.canvas.height = results.image.height || 480;
+      }
 
-      // 绘制视频帧
-      this.ctx.drawImage(
-        results.image,
-        0,
-        0,
-        this.canvas.width,
-        this.canvas.height
-      );
+      // 清除画布并绘制视频帧
+      ctx.save();
+      ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      if (results.image) {
+        ctx.drawImage(results.image, 0, 0, this.canvas.width, this.canvas.height);
+      }
 
       if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+        console.log("检测到手部，关键点数量:", results.multiHandLandmarks[0].length);
+        
         for (const landmarks of results.multiHandLandmarks) {
           // 绘制手部关键点
-          this.drawLandmarks(landmarks);
+          if (typeof drawConnectors !== "undefined" && typeof HAND_CONNECTIONS !== "undefined") {
+            drawConnectors(ctx, landmarks, HAND_CONNECTIONS, {
+              color: "#00FF00",
+              lineWidth: 5
+            });
+          }
+          if (typeof drawLandmarks !== "undefined") {
+            drawLandmarks(ctx, landmarks, {
+              color: "#FF0000",
+              lineWidth: 2
+            });
+          }
 
           // 识别手势
           const gesture = this.recognizeGesture(landmarks);
-          if (gesture) {
+          if (gesture && gesture.confidence > 0.7) {
+            console.log("识别到手势:", gesture.name, "置信度:", gesture.confidence);
             this.processGestureResult(gesture.name, gesture.confidence);
           }
         }
+      } else {
+        // 未检测到手部时显示提示
+        ctx.fillStyle = "white";
+        ctx.font = "20px Arial";
+        ctx.textAlign = "center";
+        ctx.strokeStyle = "black";
+        ctx.lineWidth = 2;
+        const text = "请将手放在摄像头前";
+        const x = this.canvas.width / 2;
+        const y = this.canvas.height / 2;
+        ctx.strokeText(text, x, y);
+        ctx.fillText(text, x, y);
       }
+
+      ctx.restore();
     } catch (error) {
       console.error("处理MediaPipe结果时出错:", error);
       if (window.SmartControlManager) {
@@ -440,90 +546,219 @@ class GestureRecognition {
     }
   }
 
-  // 手势识别算法
+  // 手势识别算法 - 根据手部关键点识别手势 - 优化版本
   recognizeGesture(landmarks) {
     try {
-      // 按优先级检测手势，返回置信度最高的
-      const gestures = [];
-
-      // 拇指向上手势检测
-      const thumbsUpConfidence = this.isThumbsUp(landmarks);
-      if (thumbsUpConfidence > 0.7) {
-        gestures.push({ name: "thumbs_up", confidence: thumbsUpConfidence });
+      // 首先尝试使用训练数据进行识别
+      const trainedResult = this.recognizeWithTrainingData(landmarks);
+      if (trainedResult) {
+        return trainedResult;
       }
 
-      // 拇指向下手势检测
-      const thumbsDownConfidence = this.isThumbsDown(landmarks);
-      if (thumbsDownConfidence > 0.7) {
-        gestures.push({
-          name: "thumbs_down",
-          confidence: thumbsDownConfidence,
-        });
-      }
-
-      // 胜利手势检测
-      const peaceConfidence = this.isPeace(landmarks);
-      if (peaceConfidence > 0.7) {
-        gestures.push({ name: "peace", confidence: peaceConfidence });
-      }
-
-      // 握拳手势检测
-      const fistConfidence = this.isFist(landmarks);
-      if (fistConfidence > 0.7) {
-        gestures.push({ name: "fist", confidence: fistConfidence });
-      }
-
-      // 张开手掌检测（优先级最低）
-      const openPalmConfidence = this.isOpenPalm(landmarks);
-      if (openPalmConfidence > 0.6) {
-        gestures.push({ name: "open_palm", confidence: openPalmConfidence });
-      }
-
-      // 返回置信度最高的手势
-      if (gestures.length > 0) {
-        return gestures.reduce((prev, current) =>
-          prev.confidence > current.confidence ? prev : current
-        );
-      }
-
-      return null;
+      // 如果没有训练数据，使用默认规则识别
+      return this.recognizeWithRules(landmarks);
     } catch (error) {
       console.error("手势识别错误:", error);
       return null;
     }
   }
 
-  // 检测拇指向上手势
-  isThumbsUp(landmarks) {
-    const thumb_tip = landmarks[4];
-    const thumb_ip = landmarks[3];
-    const thumb_mcp = landmarks[2];
-    const index_tip = landmarks[8];
-    const index_pip = landmarks[6];
-    const middle_tip = landmarks[12];
-    const middle_pip = landmarks[10];
-    const ring_tip = landmarks[16];
-    const ring_pip = landmarks[14];
-    const pinky_tip = landmarks[20];
-    const pinky_pip = landmarks[18];
+  // 使用训练数据进行识别
+  recognizeWithTrainingData(landmarks) {
+    try {
+      const trainingData = JSON.parse(localStorage.getItem('gestureTrainingData') || '{}');
+      
+      if (Object.keys(trainingData).length === 0) {
+        return null; // 没有训练数据
+      }
 
-    let confidence = 0;
+      let bestMatch = null;
+      let bestScore = 0;
+      const threshold = 0.7; // 相似度阈值
 
-    // 拇指向上伸展
-    if (thumb_tip.y < thumb_ip.y && thumb_ip.y < thumb_mcp.y) {
-      confidence += 0.4;
+      // 遍历所有训练的手势类型
+      for (const [gestureType, samples] of Object.entries(trainingData)) {
+        let totalScore = 0;
+        let validSamples = 0;
+
+        // 与该手势的所有样本进行比较
+        for (const sample of samples) {
+          const similarity = this.calculateSimilarity(landmarks, sample.landmarks);
+          if (similarity > threshold) {
+            totalScore += similarity;
+            validSamples++;
+          }
+        }
+
+        // 计算平均相似度
+        if (validSamples > 0) {
+          const avgScore = totalScore / validSamples;
+          if (avgScore > bestScore) {
+            bestScore = avgScore;
+            bestMatch = {
+              name: gestureType,
+              confidence: avgScore,
+              source: 'trained'
+            };
+          }
+        }
+      }
+
+      return bestMatch;
+    } catch (error) {
+      console.error('训练数据识别失败:', error);
+      return null;
+    }
+  }
+
+  // 计算两个手势的相似度
+  calculateSimilarity(landmarks1, landmarks2) {
+    if (!landmarks1 || !landmarks2 || landmarks1.length !== landmarks2.length) {
+      return 0;
     }
 
-    // 其他手指弯曲
-    let bentFingers = 0;
-    if (index_tip.y > index_pip.y) bentFingers++;
-    if (middle_tip.y > middle_pip.y) bentFingers++;
-    if (ring_tip.y > ring_pip.y) bentFingers++;
-    if (pinky_tip.y > pinky_pip.y) bentFingers++;
+    let totalDistance = 0;
+    const numPoints = landmarks1.length;
 
-    confidence += (bentFingers / 4) * 0.6;
+    // 计算所有关键点的欧几里得距离
+    for (let i = 0; i < numPoints; i++) {
+      const p1 = landmarks1[i];
+      const p2 = landmarks2[i];
+      
+      const dx = p1.x - p2.x;
+      const dy = p1.y - p2.y;
+      const dz = (p1.z || 0) - (p2.z || 0);
+      
+      const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      totalDistance += distance;
+    }
 
-    return confidence;
+    // 计算平均距离并转换为相似度（0-1）
+    const avgDistance = totalDistance / numPoints;
+    const similarity = Math.max(0, 1 - avgDistance * 2); // 调整缩放因子
+    
+    return similarity;
+  }
+
+  // 使用规则进行识别（原有逻辑）
+  recognizeWithRules(landmarks) {
+    // 提高各手势的置信度阈值，避免误识别
+    const thumbsUpConfidence = this.isThumbsUp(landmarks);
+    const thumbsDownConfidence = this.isThumbsDown(landmarks);
+    const peaceConfidence = this.isPeace(landmarks);
+    const fistConfidence = this.isFist(landmarks);
+    const openPalmConfidence = this.isOpenPalm(landmarks);
+
+    console.log('手势置信度:', {
+      thumbsUp: thumbsUpConfidence.toFixed(2),
+      thumbsDown: thumbsDownConfidence.toFixed(2),
+      peace: peaceConfidence.toFixed(2),
+      fist: fistConfidence.toFixed(2),
+      openPalm: openPalmConfidence.toFixed(2)
+    });
+
+    // 设置更严格的阈值，优先识别明确的手势
+    if (thumbsUpConfidence > 0.75) {
+      return { name: "thumbs_up", confidence: thumbsUpConfidence, source: 'rules' };
+    }
+    if (thumbsDownConfidence > 0.75) {
+      return { name: "thumbs_down", confidence: thumbsDownConfidence, source: 'rules' };
+    }
+    if (peaceConfidence > 0.7) {
+      return { name: "peace", confidence: peaceConfidence, source: 'rules' };
+    }
+    if (fistConfidence > 0.7) {
+      return { name: "fist", confidence: fistConfidence, source: 'rules' };
+    }
+    // 只有在其他手势置信度都很低时才识别为张开手掌
+    if (openPalmConfidence > 0.8 && thumbsUpConfidence < 0.3 && thumbsDownConfidence < 0.3 && peaceConfidence < 0.3 && fistConfidence < 0.3) {
+      return { name: "open_palm", confidence: openPalmConfidence, source: 'rules' };
+    }
+
+    // 没有明确识别到任何手势
+    return null;
+  }
+
+  // 更新模型（重新加载训练数据）
+  updateModel() {
+    try {
+      const trainingData = JSON.parse(localStorage.getItem('gestureTrainingData') || '{}');
+      const stats = {};
+      
+      for (const [gesture, samples] of Object.entries(trainingData)) {
+        stats[gesture] = samples.length;
+      }
+      
+      console.log('手势识别模型已更新，训练数据统计:', stats);
+      
+      // 更新手势状态显示
+      updateGestureStatus('模型已更新，包含训练数据: ' + Object.keys(stats).join(', '));
+      
+      return true;
+    } catch (error) {
+      console.error('更新模型失败:', error);
+      return false;
+    }
+  }
+
+  // 检测拇指向上手势 - 优化版本
+  isThumbsUp(landmarks) {
+    try {
+      const thumb_tip = landmarks[4];   // 拇指尖
+      const thumb_ip = landmarks[3];    // 拇指指间关节
+      const thumb_mcp = landmarks[2];   // 拇指掌指关节
+      const thumb_cmc = landmarks[1];   // 拇指腕掌关节
+      const wrist = landmarks[0];       // 手腕
+      
+      const index_tip = landmarks[8];   // 食指尖
+      const index_pip = landmarks[6];   // 食指近指间关节
+      const index_mcp = landmarks[5];   // 食指掌指关节
+      
+      const middle_tip = landmarks[12]; // 中指尖
+      const middle_mcp = landmarks[9];  // 中指掌指关节
+      
+      const ring_tip = landmarks[16];   // 无名指尖
+      const ring_mcp = landmarks[13];   // 无名指掌指关节
+      
+      const pinky_tip = landmarks[20];  // 小指尖
+      const pinky_mcp = landmarks[17];  // 小指掌指关节
+
+      let confidence = 0;
+      
+      // 1. 拇指必须明显向上伸直
+      const thumbVertical = thumb_tip.y < thumb_ip.y && thumb_ip.y < thumb_mcp.y && thumb_mcp.y < thumb_cmc.y;
+      if (thumbVertical) {
+        confidence += 0.3;
+      }
+      
+      // 2. 拇指尖应该在手腕上方相当距离
+      const thumbHeight = wrist.y - thumb_tip.y;
+      if (thumbHeight > 0.1) {
+        confidence += 0.2;
+      }
+      
+      // 3. 其他四指必须弯曲（指尖在掌指关节下方）
+      const indexBent = index_tip.y > index_mcp.y;
+      const middleBent = middle_tip.y > middle_mcp.y;
+      const ringBent = ring_tip.y > ring_mcp.y;
+      const pinkyBent = pinky_tip.y > pinky_mcp.y;
+      
+      const fingersBentCount = [indexBent, middleBent, ringBent, pinkyBent].filter(Boolean).length;
+      confidence += (fingersBentCount / 4) * 0.3;
+      
+      // 4. 拇指应该相对独立，不与其他手指重叠
+      const thumbSeparated = Math.abs(thumb_tip.x - index_tip.x) > 0.05;
+      if (thumbSeparated) {
+        confidence += 0.2;
+      }
+      
+      console.log(`拇指向上检测: 垂直=${thumbVertical}, 高度=${thumbHeight.toFixed(3)}, 弯曲=${fingersBentCount}/4, 分离=${thumbSeparated}, 置信度=${confidence.toFixed(2)}`);
+      
+      return Math.min(confidence, 1.0);
+    } catch (error) {
+      console.error('拇指向上检测错误:', error);
+      return 0.0;
+    }
   }
 
   // 检测拇指向下手势
@@ -559,26 +794,77 @@ class GestureRecognition {
     return confidence;
   }
 
-  // 检测张开手掌
+  // 检测张开手掌手势 - 优化版本
   isOpenPalm(landmarks) {
-    const fingertips = [4, 8, 12, 16, 20]; // 五个指尖
-    const fingerPips = [3, 6, 10, 14, 18]; // 对应的PIP关节点
-
-    let extendedFingers = 0;
-    let confidence = 0;
-
-    for (let i = 0; i < fingertips.length; i++) {
-      // 检查手指是否伸展
-      if (landmarks[fingertips[i]].y < landmarks[fingerPips[i]].y) {
+    try {
+      const fingerTips = [8, 12, 16, 20]; // 食指、中指、无名指、小指尖
+      const fingerPips = [6, 10, 14, 18]; // 对应的PIP关节
+      const fingerMcps = [5, 9, 13, 17];  // 对应的MCP关节
+      
+      let extendedFingers = 0;
+      let confidence = 0;
+      
+      // 检查每个手指是否完全伸展
+      for (let i = 0; i < fingerTips.length; i++) {
+        const tip = landmarks[fingerTips[i]];
+        const pip = landmarks[fingerPips[i]];
+        const mcp = landmarks[fingerMcps[i]];
+        
+        // 手指必须完全伸直：指尖在PIP上方，PIP在MCP上方
+        const fullyExtended = tip.y < pip.y && pip.y < mcp.y;
+        if (fullyExtended) {
+          extendedFingers++;
+        }
+      }
+      
+      // 检查拇指是否伸展（拇指的检测稍有不同）
+      const thumbTip = landmarks[4];
+      const thumbIp = landmarks[3];
+      const thumbMcp = landmarks[2];
+      
+      // 拇指伸展：拇指尖远离手掌中心
+      const thumbExtended = Math.abs(thumbTip.x - thumbMcp.x) > 0.05;
+      if (thumbExtended) {
         extendedFingers++;
       }
+      
+      // 计算置信度：需要所有5个手指都伸展
+      if (extendedFingers >= 5) {
+        confidence = 0.9;
+        
+        // 额外检查：手指应该分开，不能聚拢
+        const fingerSpread = this.calculateFingerSpread(landmarks);
+        if (fingerSpread > 0.1) {
+          confidence += 0.1;
+        }
+      } else if (extendedFingers >= 4) {
+        confidence = 0.6; // 降低部分伸展的置信度
+      }
+      
+      console.log(`张开手掌检测: 伸展手指=${extendedFingers}/5, 置信度=${confidence.toFixed(2)}`);
+      
+      return Math.min(confidence, 1.0);
+    } catch (error) {
+      console.error('张开手掌检测错误:', error);
+      return 0.0;
     }
-
-    // 计算置信度
-    confidence = extendedFingers / 5;
-
-    // 至少4个手指伸展才认为是张开手掌
-    return extendedFingers >= 4 ? confidence : 0;
+  }
+  
+  // 计算手指分开程度
+  calculateFingerSpread(landmarks) {
+    try {
+      const fingerTips = [landmarks[8], landmarks[12], landmarks[16], landmarks[20]];
+      let totalDistance = 0;
+      
+      for (let i = 0; i < fingerTips.length - 1; i++) {
+        const distance = Math.abs(fingerTips[i].x - fingerTips[i + 1].x);
+        totalDistance += distance;
+      }
+      
+      return totalDistance / (fingerTips.length - 1);
+    } catch (error) {
+      return 0;
+    }
   }
 
   // 检测胜利手势（V字手势）
@@ -632,27 +918,24 @@ class GestureRecognition {
     return bentFingers === 5 ? 0.9 : 0;
   }
 
-  // 处理手势识别结果
+  // 处理手势识别结果 - 优化版本，借鉴语音功能的简洁处理
   processGestureResult(gesture, confidence) {
     const now = Date.now();
 
     // 添加到历史记录
     this.gestureHistory.push({ gesture, confidence, timestamp: now });
+
+    // 保持历史记录长度
     if (this.gestureHistory.length > this.maxHistoryLength) {
       this.gestureHistory.shift();
     }
 
-    // 检查手势稳定性（连续识别到相同手势）
-    const recentGestures = this.gestureHistory.filter(
-      (g) => now - g.timestamp < 300 && g.gesture === gesture
-    );
-
-    // 如果手势不够稳定，不执行命令
-    if (recentGestures.length < 2) {
-      return;
+    // 简化稳定性检查：只需要单次高置信度识别即可执行
+    if (confidence < 0.75) {
+      return; // 置信度不够，不执行
     }
 
-    // 防抖处理
+    // 防抖处理 - 借鉴语音功能的防抖机制
     if (now - this.lastGestureTime < this.gestureDebounceTime) {
       return;
     }
@@ -673,7 +956,7 @@ class GestureRecognition {
       window.SmartControlManager.updateActivity("gesture");
     }
 
-    // 更新状态显示
+    // 简化状态显示 - 借鉴语音功能的简洁反馈
     const gestureNames = {
       thumbs_up: "👍 竖起大拇指",
       thumbs_down: "👎 向下大拇指",
@@ -683,22 +966,16 @@ class GestureRecognition {
     };
 
     const gestureName = gestureNames[gesture] || gesture;
-    updateGestureStatus(
-      `执行: ${gestureName} (${(confidence * 100).toFixed(0)}%)`,
-      "success"
-    );
+    
+    // 只在canvas上显示手势提示，不更新状态文本（减少频繁更新）
+    this.drawGestureIndicator(gesture, confidence);
 
     // 执行对应的命令
     if (GESTURE_COMMANDS[gesture]) {
+      console.log(`找到手势命令映射，执行: ${gesture}`);
       GESTURE_COMMANDS[gesture]();
-
-      // 在canvas上绘制手势提示
-      this.drawGestureIndicator(gesture, confidence);
-
-      // 显示执行反馈
-      setTimeout(() => {
-        updateGestureStatus("手势识别运行中...", "active");
-      }, 1500);
+    } else {
+      console.log(`未找到手势命令映射: ${gesture}`);
     }
   }
 
@@ -886,33 +1163,54 @@ window.addEventListener("beforeunload", function () {
 function initGestureRecognition() {
   console.log("初始化手势识别模块");
 
-  // 获取DOM元素
-  gestureButton = document.getElementById("gestureButton");
-  gestureStatus = document.getElementById("gestureStatus");
-  gestureCanvas = document.getElementById("gestureCanvas");
-  if (gestureCanvas) {
+  try {
+    // 获取DOM元素
+    gestureButton = document.getElementById("gestureButton");
+    gestureStatus = document.getElementById("gestureStatus");
+    gestureCanvas = document.getElementById("gestureCanvas");
+    
+    if (!gestureCanvas) {
+      console.error("未找到gestureCanvas元素");
+      return false;
+    }
+    
     gestureCtx = gestureCanvas.getContext("2d");
-  }
+    if (!gestureCtx) {
+      console.error("无法获取Canvas 2D上下文");
+      return false;
+    }
 
-  // 检查浏览器支持
-  if (!GestureRecognition.isSupported()) {
-    console.error("浏览器不支持摄像头访问");
-    updateGestureStatus("浏览器不支持摄像头", "error");
+    // 检查浏览器支持
+    if (!GestureRecognition.isSupported()) {
+      console.error("浏览器不支持摄像头访问");
+      updateGestureStatus("浏览器不支持摄像头", "error");
+      return false;
+    }
+
+    // 检查MediaPipe库是否加载
+    if (typeof Hands === "undefined") {
+      console.error("MediaPipe Hands库未加载");
+      updateGestureStatus("MediaPipe库未加载", "error");
+      return false;
+    }
+
+    // 创建手势识别实例
+    gestureRecognition = new GestureRecognition();
+
+    // 获取按钮元素并绑定事件
+    if (gestureButton) {
+      gestureButton.addEventListener("click", toggleGestureRecognition);
+    }
+
+    updateGestureStatus("手势识别已初始化", "ready");
+
+    console.log("手势识别模块初始化完成");
+    return true;
+  } catch (error) {
+    console.error("手势识别初始化失败:", error);
+    updateGestureStatus("初始化失败: " + error.message, "error");
     return false;
   }
-
-  // 创建手势识别实例
-  gestureRecognition = new GestureRecognition();
-
-  // 获取按钮元素并绑定事件
-  if (gestureButton) {
-    gestureButton.addEventListener("click", toggleGestureRecognition);
-  }
-
-  updateGestureStatus("手势识别已初始化", "ready");
-
-  console.log("手势识别模块初始化完成");
-  return true;
 }
 
 // 切换手势识别状态
@@ -931,11 +1229,38 @@ function toggleGestureRecognition() {
 
 // 开始手势识别（供外部调用）
 function startGestureRecognition() {
-  if (!gestureRecognition) {
-    console.error("手势识别未初始化");
+  console.log("启动手势识别");
+  
+  try {
+    if (!gestureRecognition) {
+      console.error("手势识别未初始化，尝试重新初始化");
+      if (!initGestureRecognition()) {
+        return false;
+      }
+    }
+    
+    if (gestureRecognition.isActive) {
+      console.log("手势识别已在运行");
+      return true;
+    }
+    
+    // 检查必要的DOM元素
+    if (!gestureCanvas || !gestureCtx) {
+      console.error("Canvas元素未准备好");
+      updateGestureStatus("Canvas未准备好", "error");
+      return false;
+    }
+    
+    const result = gestureRecognition.startGestureRecognition();
+    if (result) {
+      updateGestureStatus("正在启动手势识别...", "starting");
+    }
+    return result;
+  } catch (error) {
+    console.error("启动手势识别失败:", error);
+    updateGestureStatus("启动失败: " + error.message, "error");
     return false;
   }
-  return gestureRecognition.startGestureRecognition();
 }
 
 // 停止手势识别（供外部调用）
