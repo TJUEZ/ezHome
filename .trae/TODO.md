@@ -1,8 +1,10 @@
 # TODO:
 
-- [x] 1: 修正OneNet配置接口，使用author_key和user_id参数名称 (priority: High)
-- [x] 2: 重写createCommonToken方法，完全按照Control-app/key.js实现 (priority: High)
-- [x] 3: 修正API请求格式，使用'authorization'请求头而不是'Authorization' (priority: High)
-- [x] 4: 确保请求参数格式与Control-app完全一致 (priority: High)
-- [x] 6: 测试修复后的OneNet连接功能 (priority: High)
-- [x] 5: 添加详细的错误处理和调试日志 (priority: Medium)
+- [x] 1: 分析uniapp/pages/index/index.vue中的LED控制逻辑，特别是onLedSwitch方法 (priority: High)
+- [x] 2: 检查当前smart-iot-app中的LED控制实现，找出与uniapp逻辑的差异 (priority: High)
+- [x] 3: 修复API端点和认证方式，严格按照uniapp配置 (priority: High)
+- [x] 4: 重写LED控制函数，严格按照uniapp的onLedSwitch方法实现 (priority: High)
+- [x] 5: 更新CommandExecutor使用新的onLedSwitch函数 (priority: High)
+- [x] 7: 测试LED按钮控制和手势控制功能是否正常工作 (priority: High)
+- [x] 6: 删除旧的syncLEDStateSimple函数，避免代码冗余 (priority: Medium)
+- [x] 8: 验证LED状态同步机制与uniapp保持一致 (priority: Medium)

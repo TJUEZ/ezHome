@@ -5,10 +5,9 @@
 import express, { type Request, type Response, type NextFunction }  from 'express';
 import cors from 'cors';
 import path from 'path';
+import authRoutes from './routes/auth.js';
 import dotenv from 'dotenv';
 import { fileURLToPath } from 'url';
-import authRoutes from './routes/auth.js';
-import oneNetRoutes from './routes/onenet.js';
 
 // for esm mode
 const __filename = fileURLToPath(import.meta.url);
@@ -25,10 +24,21 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 /**
+ * Static files - serve smart-iot-app directory
+ */
+app.use('/smart-iot-app', express.static(path.join(__dirname, '..', 'smart-iot-app')));
+
+/**
+ * Root redirect to smart-iot-app
+ */
+app.get('/', (req: Request, res: Response) => {
+  res.redirect('/smart-iot-app/');
+});
+
+/**
  * API Routes
  */
 app.use('/api/auth', authRoutes);
-app.use('/api/onenet', oneNetRoutes);
 
 /**
  * health

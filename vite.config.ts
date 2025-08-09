@@ -25,8 +25,6 @@ export default defineConfig({
     tsconfigPaths(),
   ],
   server: {
-    host: 'localhost',
-    port: 8080,
     proxy: {
       '/api': {
         target: 'http://localhost:3001',
