@@ -1,10 +1,10 @@
 # TODO:
 
-- [x] 1: 分析uniapp/pages/index/index.vue中的LED控制逻辑，特别是onLedSwitch方法 (priority: High)
-- [x] 2: 检查当前smart-iot-app中的LED控制实现，找出与uniapp逻辑的差异 (priority: High)
-- [x] 3: 修复API端点和认证方式，严格按照uniapp配置 (priority: High)
-- [x] 4: 重写LED控制函数，严格按照uniapp的onLedSwitch方法实现 (priority: High)
-- [x] 5: 更新CommandExecutor使用新的onLedSwitch函数 (priority: High)
-- [x] 7: 测试LED按钮控制和手势控制功能是否正常工作 (priority: High)
-- [x] 6: 删除旧的syncLEDStateSimple函数，避免代码冗余 (priority: Medium)
-- [x] 8: 验证LED状态同步机制与uniapp保持一致 (priority: Medium)
+- [x] 1: 在uniapp-stm32项目根目录创建app.js文件（微信小程序入口文件） (priority: High)
+- [x] 2: 修改pages/index/index.vue默认开启三种控制模式（语音、手势、动作） (priority: High)
+- [x] 3: 添加实时识别数据显示区域，参考smart-iot-app的实现 (priority: High)
+- [x] 4: 取消注释智能控制相关代码并确保正常工作 (priority: High)
+- [x] 6: 将根目录下完整的index.vue文件内容同步到src/pages/index/index.vue (priority: High)
+- [x] 5: 测试所有功能确保正常运行 (priority: Medium)
+- [x] 7: 检查并创建src目录下的static静态资源文件夹 (priority: Medium)
+- [ ] 8: 验证修复后的界面显示效果 (**IN PROGRESS**) (priority: Medium)
