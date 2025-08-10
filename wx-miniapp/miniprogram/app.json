@@ -1,36 +1,47 @@
 {
-  "pages": [
-    "pages/index/index",
-    "pages/cases/cases",
-    "pages/logs/logs",
-    "pages/contact/contact"
-  ],
+  "pages": ["pages/index/index", "pages/settings/settings", "pages/logs/logs"],
   "window": {
-    "navigationBarTextStyle": "black",
-    "navigationBarTitleText": "Donut · 小程序多端框架",
-    "navigationBarBackgroundColor": "#ffffff"
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "智能IoT控制",
+    "navigationBarBackgroundColor": "#667eea",
+    "backgroundColor": "#f8f9fa"
   },
   "tabBar": {
     "color": "#8a8a8a",
-    "selectedColor": "#1AAD19",
+    "selectedColor": "#667eea",
     "backgroundColor": "#ffffff",
     "borderStyle": "black",
     "list": [
       {
         "pagePath": "pages/index/index",
-        "text": "首页",
+        "text": "设备控制",
         "iconPath": "images/house.png",
         "selectedIconPath": "images/house1.png"
       },
       {
-        "pagePath": "pages/contact/contact",
-        "text": "联系我们",
+        "pagePath": "pages/settings/settings",
+        "text": "设置",
         "iconPath": "images/bubble_circle.png",
         "selectedIconPath": "images/bubble_circle1.png"
+      },
+      {
+        "pagePath": "pages/logs/logs",
+        "text": "日志",
+        "iconPath": "images/Cloud development-regular.png",
+        "selectedIconPath": "images/Cloud development-regular1.png"
       }
     ],
     "position": "bottom"
   },
+  "permission": {
+    "scope.record": {
+      "desc": "需要使用您的麦克风进行语音控制"
+    },
+    "scope.camera": {
+      "desc": "需要使用您的摄像头进行手势识别"
+    }
+  },
+  "requiredPrivateInfos": ["getLocation"],
   "style": "v2",
   "componentFramework": "glass-easel",
   "lazyCodeLoading": "requiredComponents",

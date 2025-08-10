@@ -1,0 +1,47 @@
+<view class="wrap">
+  <view class="dev-area">
+    <view class="dev-cart">
+      <view>
+        <view class="dev-name">温度</view>
+        <image class="dev-logo" src="../../static/temp.png" mode></image>
+      </view>
+      <view class="dev-data">{{temp+" ℃"}}</view>
+    </view>
+    <view class="dev-cart">
+      <view>
+        <view class="dev-name">湿度</view>
+        <image class="dev-logo" src="../../static/humi.png" mode></image>
+      </view>
+      <view class="dev-data">{{humi+" ℃"}}</view>
+    </view>
+    <view class="dev-cart">
+      <view>
+        <view class="dev-name">台灯</view>
+        <image class="dev-logo" src="../../static/lamp.png" mode></image>
+      </view>
+      <switch checked="{{led}}" color="#2b9939" data-event-opts="{{[['change',[['onLedSwitch',['$event']]]]]}}" bindchange="__e"></switch>
+    </view>
+  </view>
+  
+  <view class="voice-control">
+    <button 
+      class="voice-btn"
+      bindtouchstart="startVoiceControl" 
+      bindtouchend="stopVoiceControl"
+    >
+      <image src="../../static/mic.png" mode="aspectFit" class="mic-icon"></image>
+    </button>
+    <text class="voice-hint">长按说话：开灯/关灯/设置温度</text>
+  </view>
+
+  <view class="gesture-control">
+    <camera device-position="front" flash="off" class="camera-view"></camera>
+    <button bindtap="startGestureRecognition" class="gesture-btn">开始手势识别</button>
+    <text class="gesture-hint">竖起大拇指开灯，拇指向下关灯</text>
+  </view>
+
+  <view class="shake-control">
+    <text class="shake-hint">摇一摇手机切换灯光状态</text>
+    <text class="shake-tip">(用力摇晃手机即可)</text>
+  </view>
+</view>

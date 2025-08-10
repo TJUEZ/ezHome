@@ -1,0 +1,30 @@
+{
+  "pages": [
+    "pages/index/index"
+  ],
+  "subPackages": [],
+  "window": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "物联网设备控制",
+    "navigationBarBackgroundColor": "#2b9939",
+    "backgroundColor": "#F8F8F8"
+  },
+  "usingComponents": {},
+  "permission": {
+    "scope.camera": {
+      "desc": "需要您的授权使用摄像头进行手势识别"
+    },
+    "scope.record": {
+      "desc": "需要您的授权使用麦克风"
+    }
+  },
+  "plugins": {
+    "tfjsPlugin": {
+      "version": "0.0.6",
+      "provider": "wx6afed118d9e81df9"
+    }
+  },
+  "useExtendedLib": {
+    "tfjs": true
+  }
+}

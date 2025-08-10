@@ -1,0 +1,134 @@
+
+.wrap {
+	padding: 30rpx;
+}
+.dev-area {
+	display: flex;
+	justify-content: space-between;
+	flex-wrap: wrap;
+}
+.dev-cart {
+	height: 150rpx;
+	width: 320rpx;
+	border-radius: 30rpx;
+	margin-top: 30rpx;
+	display: flex;
+	justify-content: space-around;
+	align-items: center;
+	box-shadow: 0 0 15rpx #ccc;
+}
+.dev-name {
+	font-size: 20rpx;
+	text-align: center;
+	color: #6d6d6d;
+}
+.dev-logo {
+	width: 70rpx;
+	height: 70rpx;
+	margin-top: 10rpx;
+}
+.dev-data {
+	font-size: 50rpx;
+	color: #6d6d6d;
+}
+
+/* 手势识别样式 */
+.gesture-control {
+	margin-top: 60rpx;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 30rpx;
+	background-color: #fff;
+	border-radius: 30rpx;
+	box-shadow: 0 0 15rpx #ccc;
+}
+
+.camera-view {
+	width: 300rpx;
+	height: 300rpx;
+	margin-bottom: 30rpx;
+	border-radius: 20rpx;
+	overflow: hidden;
+	background-color: #f5f5f5;
+}
+
+.gesture-btn {
+	width: 80%;
+	height: 80rpx;
+	line-height: 80rpx;
+	text-align: center;
+	background-color: #2b9939;
+	color: white;
+	border-radius: 40rpx;
+	font-size: 30rpx;
+	border: none;
+}
+
+.gesture-hint {
+	margin-top: 20rpx;
+	font-size: 26rpx;
+	color: #6d6d6d;
+	text-align: center;
+}
+
+/* 语音控制样式 */
+.voice-control {
+	margin-top: 60rpx;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 30rpx;
+	background-color: #fff;
+	border-radius: 30rpx;
+	box-shadow: 0 0 15rpx #ccc;
+}
+
+.voice-btn {
+	width: 120rpx;
+	height: 120rpx;
+	border-radius: 50%;
+	background-color: #2b9939;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	border: none;
+}
+
+.mic-icon {
+	width: 60rpx;
+	height: 60rpx;
+}
+
+.voice-hint {
+	margin-top: 20rpx;
+	font-size: 26rpx;
+	color: #6d6d6d;
+	text-align: center;
+}
+
+/* 摇一摇控制样式 */
+.shake-control {
+	margin-top: 60rpx;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 30rpx;
+	background-color: #fff;
+	border-radius: 30rpx;
+	box-shadow: 0 0 15rpx #ccc;
+}
+
+.shake-hint {
+	font-size: 32rpx;
+	color: #2b9939;
+	font-weight: bold;
+	margin-bottom: 15rpx;
+}
+
+.shake-tip {
+	font-size: 26rpx;
+	color: #6d6d6d;
+	text-align: center;
+	line-height: 1.6;
+}

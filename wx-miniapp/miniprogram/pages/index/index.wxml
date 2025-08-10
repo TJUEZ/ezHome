@@ -1,54 +1,175 @@
 <!--index.wxml-->
-<scroll-view class="scrollarea" scroll-y type="list">
-  <view style="display: flex; flex-direction: column; align-items: center; position: relative;">
-    <image src="/images/bg.png" mode="aspectFill" style="position: absolute; width: 100%;"/>
-    <image src="/images/head.png" mode="aspectFit" style="position: absolute; height: 320rpx; top: 30rpx; right:-140rpx"/>
-
-    <text style="width: 630rpx; font-size: 36rpx; font-weight: 500; color: rgba(0,0,0,0.9); margin-top: 86.4rpx; margin-bottom: 21.6rpx;">一套代码多端运行</text>
-    <text style="width: 630rpx; font-size: 27rpx; font-weight: 400; color: rgba(0,0,0,0.55); margin-bottom: 10.8rpx;">可使用小程序技术和工具</text>
-    <p style="width: 630rpx; font-size: 27rpx; font-weight: 400; color: rgba(0,0,0,0.55);">构建 iOS/Android 应用</p>
-    <view style="width: 630rpx; z-index: 10;">
-      <div catch:tap="toCases" style="font-size: 25.2rpx; font-weight: 500; color: rgba(0,0,0,0.9); margin-top: 28.8rpx; margin-bottom: 100.8rpx; background-color: rgba(0,0,0,0.05); width: 144rpx; height: 57.6rpx; display: flex; justify-content: center; align-items: center; border-radius: 10.8rpx;">
-        查看案例
-      </div>
+<scroll-view class="container" scroll-y type="list" refresher-enabled="{{true}}" refresher-triggered="{{refreshing}}" bindrefresherrefresh="onRefresh">
+  <!-- 头部状态栏 -->
+  <view class="header">
+    <view class="header-title">
+      <text class="title-icon">🏠</text>
+      <text class="title-text">智能IoT控制台</text>
     </view>
-
-
-    <view style="width: 687.6rpx; padding: 28.8rpx; box-sizing: border-box; border-radius:21.6rpx; background-color: white;">
-      <text style="font-weight: 500; color: rgba(0,0,0,0.9); font-size: 27rpx;">框架特性</text>
-      <view style="font-weight: 400; color: rgba(0,0,0,0.3); font-size: 27rpx; margin-top: 14.5rpx; margin-bottom: 50rpx;">多端模式开发App，不影响小程序开发</view>
-      <view style="display: flex; align-items: center;">
-        <image src="/images/Icon1.png" mode="aspectFit" style="width: 43.2rpx; height: 43.2rpx; margin-right: 21.6rpx;" />
-        <text style="font-weight: 400; color: rgba(0,0,0,0.9); font-size: 27rpx;">开发流程一致，0门槛可上手。</text>
-      </view>
-      <view style="display: flex; align-items: center; margin-bottom: 43.2rpx; margin-top: 43.2rpx;">
-        <image src="/images/Icon2.png" mode="aspectFit" style="width: 43.2rpx; height: 43.2rpx; margin-right: 21.6rpx;" />
-        <text style="font-weight: 400; color: rgba(0,0,0,0.9); font-size: 27rpx;">支持条件编译，无缝跨平台。</text>
-      </view>
-      <view style="display: flex; align-items: center; margin-bottom: 21.6rpx;">
-        <image src="/images/Icon3.png" mode="aspectFit" style="width: 43.2rpx; height: 43.2rpx; margin-right: 21.6rpx;" />
-        <text style="font-weight: 400; color: rgba(0,0,0,0.9); font-size: 27rpx;">支持 Skyline，可媲美原生。</text>
-      </view>
+    <view class="connection-status {{connectionStatus}}">
+      <text class="status-dot"></text>
+      <text class="status-text">{{connectionText}}</text>
     </view>
-
-    <view style="width: 687.6rpx; padding: 28.8rpx; box-sizing: border-box; border-radius:21.6rpx; background-color: white; margin-top: 29rpx; margin-bottom: 100rpx;">
-      <text style="font-weight: 500; color: rgba(0,0,0,0.9); font-size: 27rpx;">应用场景</text>
-      <view style="margin-bottom: 50rpx;"></view>
-      <view style="display: flex; align-items: center;">
-        <image src="/images/Icon4.png" mode="aspectFit" style="width: 43.2rpx; height: 43.2rpx; margin-right: 21.6rpx;" />
-        <text style="font-weight: 400; color: rgba(0,0,0,0.9); font-size: 27rpx;">双端看剧更便捷</text>
-      </view>
-      <view style="display: flex; align-items: center; margin-bottom: 43.2rpx; margin-top: 43.2rpx;">
-        <image src="/images/Icon5.png" mode="aspectFit" style="width: 43.2rpx; height: 43.2rpx; margin-right: 21.6rpx;" />
-        <text style="font-weight: 400; color: rgba(0,0,0,0.9); font-size: 27rpx;">双端学习更高效</text>
-      </view>
-      <view style="display: flex; align-items: center; margin-bottom: 21.6rpx;">
-        <image src="/images/Icon6.png" mode="aspectFit" style="width: 43.2rpx; height: 43.2rpx; margin-right: 21.6rpx;" />
-        <text style="font-weight: 400; color: rgba(0,0,0,0.9); font-size: 27rpx;">双端用工具更顺畅</text>
-      </view>
-    </view>
-
-
   </view>
 
+  <!-- 设备状态卡片 -->
+  <view class="device-status">
+    <view class="status-card temperature-card">
+      <view class="card-header">
+        <text class="card-icon">🌡️</text>
+        <text class="card-title">温度</text>
+      </view>
+      <view class="card-value">
+        <text class="value-number">{{temperature}}</text>
+        <text class="value-unit">°C</text>
+      </view>
+    </view>
+
+    <view class="status-card humidity-card">
+      <view class="card-header">
+        <text class="card-icon">💧</text>
+        <text class="card-title">湿度</text>
+      </view>
+      <view class="card-value">
+        <text class="value-number">{{humidity}}</text>
+        <text class="value-unit">%</text>
+      </view>
+    </view>
+
+    <view class="status-card led-card">
+      <view class="card-header">
+        <text class="card-icon">💡</text>
+        <text class="card-title">LED灯</text>
+      </view>
+      <view class="card-control">
+        <button class="led-button {{ledState ? 'led-on' : 'led-off'}}" bindtap="toggleLED" disabled="{{loading}}">
+          <text class="led-icon">{{ledState ? '💡' : '⚫'}}</text>
+          <text class="led-text">{{ledState ? 'LED已开启' : 'LED已关闭'}}</text>
+        </button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 智能控制面板 -->
+  <view class="smart-controls">
+    <view class="controls-header">
+      <text class="controls-title">🧠 智能交互</text>
+    </view>
+    
+    <view class="control-status">
+      <view class="status-header">
+        <text class="status-icon">{{smartControlIcon}}</text>
+        <text class="status-message">{{smartControlStatus}}</text>
+      </view>
+      <view class="priority-info">
+        <text>优先级: 语音 > 手势 > 动作</text>
+      </view>
+    </view>
+
+    <view class="control-grid">
+      <!-- 语音控制 -->
+      <view class="control-card voice-control">
+        <view class="control-header">
+          <text class="control-icon">🎤</text>
+          <text class="control-title">语音控制</text>
+          <view class="priority-badge priority-high">优先级 1</view>
+        </view>
+        <view class="control-content">
+          <button class="control-button {{voiceActive ? 'active' : ''}}" bindtap="toggleVoice" disabled="{{!voiceEnabled}}">
+            <text class="button-icon">{{voiceActive ? '🎤' : '🔇'}}</text>
+            <text class="button-text">{{voiceActive ? '正在监听...' : '开始语音识别'}}</text>
+          </button>
+          <button class="trigger-button" bindtap="triggerVoiceRecognition">
+            <text class="trigger-icon">{{voiceActive ? '🗣️' : '🎭'}}</text>
+            <text class="trigger-text">{{voiceActive ? '说话' : '演示'}}</text>
+          </button>
+          <view class="control-status">{{voiceStatus}}</view>
+          <view class="control-help">
+            <text class="help-title">支持的语音命令：</text>
+            <view class="command-list">
+              <text class="command-item">"开灯" / "关灯"</text>
+              <text class="command-item">"刷新数据"</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 手势识别 -->
+      <view class="control-card gesture-control">
+        <view class="control-header">
+          <text class="control-icon">👋</text>
+          <text class="control-title">手势识别</text>
+          <view class="priority-badge priority-medium">优先级 2</view>
+        </view>
+        <view class="control-content">
+          <button class="control-button {{gestureActive ? 'active' : ''}}" bindtap="toggleGesture" disabled="{{!gestureEnabled}}">
+            <text class="button-icon">{{gestureActive ? '📹' : '📷'}}</text>
+            <text class="button-text">{{gestureActive ? '正在识别...' : '开始手势识别'}}</text>
+          </button>
+          <view class="control-status">{{gestureStatus}}</view>
+          <view class="control-help">
+            <text class="help-title">支持的手势命令：</text>
+            <view class="command-list">
+              <text class="command-item">👍 竖起拇指 - 开灯</text>
+              <text class="command-item">👎 向下拇指 - 关灯</text>
+              <text class="command-item">✋ 张开手掌 - 刷新</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 动作识别 -->
+      <view class="control-card motion-control">
+        <view class="control-header">
+          <text class="control-icon">📱</text>
+          <text class="control-title">动作识别</text>
+          <view class="priority-badge priority-low">优先级 3</view>
+        </view>
+        <view class="control-content">
+          <button class="control-button {{motionActive ? 'active' : ''}}" bindtap="toggleMotion" disabled="{{!motionEnabled}}">
+            <text class="button-icon">{{motionActive ? '🏃' : '🚶'}}</text>
+            <text class="button-text">{{motionActive ? '正在监听...' : '开始动作识别'}}</text>
+          </button>
+          <view class="control-status">{{motionStatus}}</view>
+          <view class="motion-data" wx:if="{{motionActive}}">
+            <view class="axis-data">
+              <text>X: {{motionData.x}}</text>
+              <text>Y: {{motionData.y}}</text>
+              <text>Z: {{motionData.z}}</text>
+            </view>
+          </view>
+          <view class="control-help">
+            <text class="help-title">支持的动作命令：</text>
+            <view class="command-list">
+              <text class="command-item">📳 摇晃设备 - 刷新</text>
+              <text class="command-item">↪️ 向左倾斜 - 关灯</text>
+              <text class="command-item">↩️ 向右倾斜 - 开灯</text>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 使用提示 -->
+    <view class="usage-tips">
+      <text class="tips-title">💡 使用提示</text>
+      <view class="tips-list">
+        <text class="tip-item">🎤 语音命令: "开灯"、"关灯"、"刷新"</text>
+        <text class="tip-item">👋 手势控制: 竖起拇指开灯，向下拇指关灯</text>
+        <text class="tip-item">📱 动作控制: 摇晃设备刷新数据</text>
+        <text class="tip-item">🔄 所有功能已自动启动，无需手动操作</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 数据刷新控制 -->
+  <view class="data-controls">
+    <button class="refresh-button" bindtap="refreshData" disabled="{{loading}}">
+      <text class="refresh-icon {{loading ? 'rotating' : ''}}">🔄</text>
+      <text class="refresh-text">刷新数据</text>
+    </button>
+    <view class="last-update">
+      <text>最后更新: {{lastUpdate}}</text>
+    </view>
+  </view>
 </scroll-view>

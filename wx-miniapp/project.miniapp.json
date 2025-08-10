@@ -39,7 +39,7 @@
       "WeAppNetwork": false,
       "WeAppBluetooth": false,
       "WeAppMedia": false,
-      "WeAppLBS": false,
+      "WeAppLBS": true,
       "WeAppOthers": false
     },
     "enableVConsole": "open",
