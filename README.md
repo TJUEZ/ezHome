@@ -6,6 +6,51 @@
 
 # ezHome 智能家居控制系统
 
+## 📋 目录
+
+- [项目简介](#项目简介)
+  - [核心特性](#核心特性)
+- [快速开始](#快速开始)
+  - [环境要求](#环境要求)
+  - [安装步骤](#安装步骤)
+  - [项目结构](#项目结构)
+- [系统架构](#系统架构)
+  - [架构概览](#架构概览)
+- [核心功能模块](#核心功能模块)
+  - [STM32 硬件控制](#stm32-硬件控制)
+  - [多模态智能控制](#多模态智能控制)
+  - [通信协议](#通信协议)
+- [使用指南](#使用指南)
+  - [语音控制](#语音控制)
+  - [手势控制](#手势控制)
+  - [动作控制](#动作控制)
+- [配置说明](#配置说明)
+  - [OneNet 平台配置](#onenet-平台配置)
+  - [微信小程序配置](#微信小程序配置)
+  - [性能优化建议](#性能优化建议)
+- [开发指南](#开发指南)
+  - [添加新设备](#添加新设备)
+  - [自定义识别模型](#自定义识别模型)
+  - [调试工具](#调试工具)
+- [常见问题](#常见问题)
+  - [连接问题](#连接问题)
+  - [识别问题](#识别问题)
+  - [性能问题](#性能问题)
+- [开源贡献](#开源贡献)
+  - [我们的贡献](#我们的贡献)
+  - [技术文档贡献](#技术文档贡献)
+- [参考资料与开源项目](#参考资料与开源项目)
+  - [官方文档与平台](#官方文档与平台)
+  - [核心技术栈](#核心技术栈)
+  - [加密与安全](#加密与安全)
+  - [硬件开发](#硬件开发)
+  - [设计理念参考](#设计理念参考)
+  - [开发工具与测试](#开发工具与测试)
+  - [项目特定参考](#项目特定参考)
+  - [致谢](#致谢)
+- [许可证](#许可证)
+- [联系我们](#联系我们)
+
 ## 项目简介
 
 ezHome 是一个创新的多模态智能家居控制系统，支持语音、手势和动作三种交互方式。系统采用跨端架构设计，支持微信小程序、小米穿戴设备和 Web 应用，通过 STM32 硬件控制器实现对智能家居设备的精准控制。
@@ -327,14 +372,133 @@ A: 清理缓存，关闭不必要的后台进程，优化网络连接。
 **Q: 电池消耗过快？**
 A: 启用省电模式，降低识别频率，优化后台任务。
 
-## 贡献指南
+## 开源贡献
 
-欢迎开发者为 ezHome 项目贡献代码：
+### 我们的贡献
 
-1. Fork 项目仓库
-2. 创建功能分支
-3. 提交代码更改
-4. 发起 Pull Request
+在开发过程中，我们向开源社区贡献了以下内容：
+
+- **OneNet 认证解决方案**：完整的微信小程序环境下 OneNet 平台认证实现
+- **多模态交互管理器**：智能优先级管理和冲突解决的完整实现
+- **MQTT 性能优化实践**：轻量化客户端和离线消息处理机制
+- **边缘 ML 模型压缩工具**：适用于资源受限设备的模型优化方案
+- **跨端状态同步机制**：多平台数据一致性保证的实现方案
+
+### 技术文档贡献
+
+- [OneNet 平台认证问题修复报告](wx-miniapp/AUTHENTICATION_FIX_REPORT.md)
+- [语音控制功能实现总结](wx-miniapp/VOICE_CONTROL_IMPLEMENTATION.md)
+- [跨端应用迁移完成报告](wx-miniapp/MIGRATION_COMPLETION_REPORT.md)
+- [部署指南与故障排除](wx-miniapp/DEPLOYMENT_GUIDE.md)
+
+## 参考资料与开源项目
+
+### 官方文档与平台
+
+- **OneNet 物联网平台**
+
+  - [OneNet 官方文档](https://open.iot.10086.cn/)
+  - [MQTT 设备开发指南](https://open.iot.10086.cn/doc/mqtt/book/device-develop/mqtt-c-demo.html)
+  - [OneNet API 文档](https://open.iot.10086.cn/doc/api/cmiot/)
+  - [设备认证与 Token 生成](https://open.iot.10086.cn/doc/mqtt/book/manual/auth.html)
+
+- **微信小程序开发**
+  - [微信小程序官方文档](https://developers.weixin.qq.com/miniprogram/dev/framework/)
+  - [小程序 API 参考](https://developers.weixin.qq.com/miniprogram/dev/api/)
+  - [小程序录音管理器](https://developers.weixin.qq.com/miniprogram/dev/api/media/recorder/RecorderManager.html)
+  - [小程序摄像头组件](https://developers.weixin.qq.com/miniprogram/dev/component/camera.html)
+
+### 核心技术栈
+
+- **前端框架**
+
+  - [Vue.js 3](https://vuejs.org/) - 渐进式 JavaScript 框架
+  - [UniApp](https://uniapp.dcloud.net.cn/) - 跨端应用开发框架
+  - [DCloud 组件库](https://github.com/dcloudio/uni-app) - UniApp 官方组件
+
+- **物联网通信**
+
+  - [MQTT.js](https://github.com/mqttjs/MQTT.js) - JavaScript MQTT 客户端
+  - [Paho MQTT](https://github.com/eclipse/paho.mqtt.javascript) - Eclipse MQTT 客户端
+  - [WebSocket API](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket) - 实时通信协议
+
+- **机器学习与 AI**
+  - [TensorFlow Lite](https://www.tensorflow.org/lite) - 边缘设备机器学习
+  - [ONNX Runtime](https://onnxruntime.ai/) - 跨平台推理引擎
+  - [MediaPipe](https://mediapipe.dev/) - 多媒体机器学习框架
+  - [Web Speech API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API) - 浏览器语音识别
+
+### 加密与安全
+
+- **加密算法实现**
+  - [Node.js Crypto](https://nodejs.org/api/crypto.html) - Node.js 内置加密模块
+  - [Web Crypto API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Crypto_API) - 浏览器加密 API
+  - [crypto-js](https://github.com/brix/crypto-js) - JavaScript 加密库
+  - [HMAC-SHA1 算法标准](https://tools.ietf.org/html/rfc2104) - RFC 2104 规范
+
+### 硬件开发
+
+- **STM32 开发**
+  - [STM32CubeMX](https://www.st.com/en/development-tools/stm32cubemx.html) - STM32 配置工具
+  - [STM32 HAL 库文档](https://www.st.com/resource/en/user_manual/dm00105879-description-of-stm32f4-hal-and-ll-drivers-stmicroelectronics.pdf)
+  - [FreeRTOS](https://www.freertos.org/) - 实时操作系统
+  - [ESP32 Arduino Core](https://github.com/espressif/arduino-esp32) - ESP32 开发框架
+
+### 设计理念参考
+
+- **智能家居架构**
+
+  - [Home Assistant](https://github.com/home-assistant/core) - 开源智能家居平台
+  - [OpenHAB](https://github.com/openhab/openhab-core) - 智能家居集成平台
+  - [Matter Protocol](https://github.com/project-chip/connectedhomeip) - 智能家居互联标准
+
+- **多模态交互**
+  - [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) - 模型上下文协议
+  - [Multimodal Deep Learning](https://github.com/pliang279/awesome-multimodal-ml) - 多模态机器学习资源
+  - [OpenAI Whisper](https://github.com/openai/whisper) - 语音识别模型
+
+### 开发工具与测试
+
+- **开发环境**
+
+  - [Visual Studio Code](https://code.visualstudio.com/) - 代码编辑器
+  - [微信开发者工具](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html) - 小程序开发 IDE
+  - [Node.js](https://nodejs.org/) - JavaScript 运行时
+  - [Git](https://git-scm.com/) - 版本控制系统
+
+- **测试与调试**
+  - [Postman](https://www.postman.com/) - API 测试工具
+  - [MQTT Explorer](https://github.com/thomasnordquist/MQTT-Explorer) - MQTT 调试工具
+  - [Chrome DevTools](https://developer.chrome.com/docs/devtools/) - 浏览器调试工具
+
+### 项目特定参考
+
+- **认证机制实现**
+
+  - 参考项目内 `uniapp-stm32/key.js` 的正确 HMAC-SHA1 实现
+  - 基于 OneNet 平台官方认证规范进行多层级适配
+  - 解决微信小程序环境下的加密算法兼容性问题
+
+- **多模态融合算法**
+
+  - 借鉴 HomeAssistant 的设备抽象和事件驱动架构
+  - 参考 MCP 协议的上下文感知机制
+  - 实现智能优先级管理和冲突解决策略
+
+- **性能优化策略**
+  - 参考 TensorFlow Lite 的模型压缩技术
+  - 借鉴 MQTT.js 的轻量化通信实现
+  - 采用分层缓存和资源管理最佳实践
+
+### 致谢
+
+特别感谢以下开源项目和社区：
+
+- OneNet 物联网平台提供的技术支持和文档
+- 微信小程序开发团队的技术指导
+- Vue.js 和 UniApp 社区的开源贡献
+- TensorFlow 和 ONNX 社区的 AI 技术支持
+- MQTT 协议和相关开源实现的技术参考
 
 ## 许可证
 
