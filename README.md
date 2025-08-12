@@ -114,9 +114,12 @@ ezHome 是一个创新的多模态智能家居控制系统，支持语音、手�
    - 获取产品 ID、设备 ID 和 API Key
    - 更新配置文件中的认证信息
 
-4. **启动开发服务器**
+4. **启动 web 端开发服务器**
+
    ```bash
-   npm run dev
+   cd .\smart-iot-app\
+   python -m http.server 8000
+
    ```
 
 ### 项目结构
