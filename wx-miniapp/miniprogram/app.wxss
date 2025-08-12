@@ -1,0 +1,71 @@
+/**app.wxss**/
+/* 全局样式重置 */
+page {
+  background-color: #f8f9fa;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial,
+    sans-serif;
+  line-height: 1.6;
+}
+
+/* 通用容器样式 */
+.container {
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+/* 通用按钮样式 */
+button {
+  border: none;
+  outline: none;
+  box-sizing: border-box;
+}
+
+button::after {
+  border: none;
+}
+
+/* 通用文本样式 */
+text {
+  box-sizing: border-box;
+}
+
+/* 通用视图样式 */
+view {
+  box-sizing: border-box;
+}
+
+/* 滚动视图样式 */
+scroll-view {
+  box-sizing: border-box;
+}
+
+/* 加载动画 */
+@keyframes spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.loading {
+  animation: spin 1s linear infinite;
+}
+
+/* 渐入动画 */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20rpx);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fade-in {
+  animation: fadeIn 0.6s ease-out;
+}

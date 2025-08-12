@@ -1,10 +1,13 @@
+# ===================================
+# ezHome 智能家居控制系统 .gitignore
+# ===================================
+
 # Dependencies
 node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
-lerna-debug.log*
 package-lock.json
 yarn.lock
 pnpm-lock.yaml
@@ -18,119 +21,34 @@ out/
 .nuxt/
 .vite/
 *.tsbuildinfo
+tsconfig.tsbuildinfo
+tsconfig.node.tsbuildinfo
 
 # Environment variables
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-.env.*.local
+.env*
+!.env.example
 
 # Logs
 logs/
 *.log
 *.log.*
 
-# Runtime data
-pids
-*.pid
-*.seed
-*.pid.lock
+# Project specific temporary directories
+.temp_*/
+.trae/
+.vercel/
 
-# Coverage directory used by tools like istanbul
-coverage/
-*.lcov
+# Kiro IDE specific
+.kiro/
 
-# nyc test coverage
-.nyc_output
-
-# Dependency directories
-jspm_packages/
-
-# Optional npm cache directory
-.npm
-
-# Optional eslint cache
-.eslintcache
-
-# Optional stylelint cache
-.stylelintcache
-
-# Microbundle cache
-.rpt2_cache/
-.rts2_cache_cjs/
-.rts2_cache_es/
-.rts2_cache_umd/
-
-# Optional REPL history
-.node_repl_history
-
-# Output of 'npm pack'
-*.tgz
-
-# Yarn Integrity file
-.yarn-integrity
-
-# parcel-bundler cache (https://parceljs.org/)
-.cache
-.parcel-cache
-
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-.idea/
-*.swp
-*.swo
-*~
-
-# OS generated files
-.DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
-Thumbs.db
-*.tmp
-*.temp
-
-# Windows
-*.exe
-*.msi
-*.cab
-*.lnk
-
-# Database files
-*.db
-*.sqlite
-*.sqlite3
-*.db-journal
-
-# Redis dump files
-dump.rdb
-
-# AI/ML model files
-*.h5
-*.pb
-*.onnx
-*.tflite
-*.pkl
-*.joblib
-models/
-checkpoints/
-
-# Data files
-data/
-datasets/
-*.csv
-*.json.bak
-*.xml.bak
-
-# IoT and hardware related
+# STM32 specific files
+stm32_hardware/output/
+stm32_hardware/listing/
+stm32_hardware/RTE/
+stm32_hardware/*.uvguix.*
+stm32_hardware/*.uvoptx
+stm32_hardware/*.uvprojx
+stm32_hardware/keilkilll.bat
 *.hex
 *.bin
 *.elf
@@ -144,30 +62,105 @@ datasets/
 *.crf
 *.htm
 *.dep
-*.uvguix.*
-*.uvoptx
-*.uvprojx
-*.bak
-*.orig
-
-# STM32 specific
-*.ioc.bak
-MDK-ARM/
-SW4STM32/
-TrueSTUDIO/
 
 # UniApp specific
 unpackage/
+uniapp-stm32/unpackage/
+mp-weixin/
 *.hbuilderx
 
-# Electron specific
-app/
-release/
+# WeChat MiniProgram specific
+project.private.config.json
+*.private.config.json
 
-# Mobile development
-*.apk
-*.ipa
-*.aab
+# Test files (keep test source, ignore generated test files)
+wx-miniapp/test-*.js
+wx-miniapp/final-test.js
+test-results/
+coverage/
+*.lcov
+.nyc_output/
+
+# LaTeX build files
+*.aux
+*.fdb_latexmk
+*.fls
+*.out
+*.synctex.gz
+*.toc
+*.dvi
+*.ps
+*.eps
+技术文档1.0.pdf
+development_history.pdf
+
+# Cache directories
+.cache/
+.parcel-cache/
+.eslintcache
+.stylelintcache
+.npm
+.rpt2_cache/
+.rts2_cache_*/
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+*.sublime-workspace
+*.sublime-project
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+Desktop.ini
+*.tmp
+*.temp
+
+# Windows specific
+*.exe
+*.msi
+*.cab
+*.lnk
+$RECYCLE_BIN/
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+
+# AI/ML model files
+*.h5
+*.pb
+*.onnx
+*.tflite
+*.pkl
+*.joblib
+models/
+checkpoints/
+
+# Backup files
+*.backup
+*.bak
+*.old
+*.orig
+
+# Archive files
+*.zip
+*.rar
+*.7z
+*.tar
+*.tar.gz
 
 # Certificates and keys
 *.pem
@@ -176,26 +169,37 @@ release/
 *.p12
 *.pfx
 
+# Mobile development
+*.apk
+*.ipa
+*.aab
+
 # Temporary files
-*.local
-*.cache
 .temp/
 tmp/
+*.local
 
 # Documentation build
 docs/_build/
+site/
 
-# Test files
-test-results/
-coverage.xml
-junit.xml
+# Runtime files
+*.pid
+*.seed
+*.pid.lock
+pids
 
-# Backup files
-*.backup
-*.bak
-*.old
+# Optional files
+.node_repl_history
+*.tgz
+.yarn-integrity
 
-# IDE specific
+# JetBrains IDEs
+*.iml
+*.ipr
+*.iws
+
+# Visual Studio
 *.suo
 *.ntvs*
 *.njsproj
@@ -205,48 +209,13 @@ junit.xml
 *.userosscache
 *.sln.docstates
 
-# JetBrains IDEs
-.idea/
-*.iml
-*.ipr
-*.iws
-
-# Visual Studio Code
-.vscode/*
-!.vscode/extensions.json
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-
-# Sublime Text
-*.sublime-workspace
-*.sublime-project
-
-# Vim
-*.swp
-*.swo
-*~
-
-# Emacs
-*~
-\#*\#
-/.emacs.desktop
-/.emacs.desktop.lock
-*.elc
-auto-save-list
-tramp
-.\#*
-
 # macOS
 .AppleDouble
 .LSOverride
 Icon
-._*
 .DocumentRevisions-V100
 .fseventsd
-.Spotlight-V100
 .TemporaryItems
-.Trashes
 .VolumeIcon.icns
 .com.apple.timemachine.donotpresent
 .AppleDB
@@ -254,3 +223,12 @@ Icon
 Network Trash Folder
 Temporary Items
 .apdisk
+
+# Linux
+.fuse_hidden*
+.directory
+.Trash-*
+.nfs*
+
+# Batch files for development
+*.bat

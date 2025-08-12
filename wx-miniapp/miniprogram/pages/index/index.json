@@ -1,0 +1,5 @@
+{
+  "usingComponents": {
+    "gesture-camera": "../../components/gesture-camera/gesture-camera"
+  }
+}
