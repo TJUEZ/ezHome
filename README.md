@@ -6,50 +6,7 @@
 
 # ezHome 智能家居控制系统
 
-## 📋 目录
-
-- [项目简介](#项目简介)
-  - [核心特性](#核心特性)
-- [快速开始](#快速开始)
-  - [环境要求](#环境要求)
-  - [安装步骤](#安装步骤)
-  - [项目结构](#项目结构)
-- [系统架构](#系统架构)
-  - [架构概览](#架构概览)
-- [核心功能模块](#核心功能模块)
-  - [STM32 硬件控制](#stm32-硬件控制)
-  - [多模态智能控制](#多模态智能控制)
-  - [通信协议](#通信协议)
-- [使用指南](#使用指南)
-  - [语音控制](#语音控制)
-  - [手势控制](#手势控制)
-  - [动作控制](#动作控制)
-- [配置说明](#配置说明)
-  - [OneNet 平台配置](#onenet-平台配置)
-  - [微信小程序配置](#微信小程序配置)
-  - [性能优化建议](#性能优化建议)
-- [开发指南](#开发指南)
-  - [添加新设备](#添加新设备)
-  - [自定义识别模型](#自定义识别模型)
-  - [调试工具](#调试工具)
-- [常见问题](#常见问题)
-  - [连接问题](#连接问题)
-  - [识别问题](#识别问题)
-  - [性能问题](#性能问题)
-- [开源贡献](#开源贡献)
-  - [我们的贡献](#我们的贡献)
-  - [技术文档贡献](#技术文档贡献)
-- [参考资料与开源项目](#参考资料与开源项目)
-  - [官方文档与平台](#官方文档与平台)
-  - [核心技术栈](#核心技术栈)
-  - [加密与安全](#加密与安全)
-  - [硬件开发](#硬件开发)
-  - [设计理念参考](#设计理念参考)
-  - [开发工具与测试](#开发工具与测试)
-  - [项目特定参考](#项目特定参考)
-  - [致谢](#致谢)
-- [许可证](#许可证)
-- [联系我们](#联系我们)
+[TOC]
 
 ## 项目简介
 
@@ -58,48 +15,72 @@ ezHome 是一个创新的多模态智能家居控制系统，支持语音、手�
 ### 核心特性
 
 - **多模态交互**：集成语音识别、手势识别和动作识别，提供自然直观的控制体验
-- **跨端支持**：统一的控制逻辑，适配微信小程序、穿戴设备和 Web 端
+- **跨端支持**：统一的控制逻辑，多端适配。
 - **智能优先级管理**：自动处理多种输入方式的冲突，确保控制指令的准确执行
 - **实时通信**：基于 MQTT 协议和 OneNet 平台，实现低延迟的设备控制
-- **情境感知**：根据时间、环境和用户行为自动调整交互策略
 
-## 快速开始
+## 部署指南
 
-### 硬件要求：
+### 云平台部分：
 
-| ID                                                                              | Name（淘宝搜）     | Designator | 数量 |     | 模块对应底座（淘宝搜） | 数量 |
-| ------------------------------------------------------------------------------- | ------------------ | ---------- | ---- | --- | ---------------------- | ---- |
-| 1                                                                               | 弯头排针           | J1         | 1    |     |                        |      |
-| 2                                                                               | STM32C8T6 最小系统 | U1         | 1    |     | 排母 1\*20P            | 2    |
-| 3                                                                               | 0.96OLEDIIC        | U2         | 1    |     | 排母 1\*4P             | 1    |
-| 4                                                                               | DHT11              | U3         | 1    |     | 排母 1\*3P             | 1    |
-| 5                                                                               | 按键 4P 6*6*5 直插 | U4         | 1    |     |                        |      |
-| 6                                                                               | ESP826601S         | WIFI1      | 1    |     | 排母 2\*4P             | 1    |
-|                                                                                 |                    |            |      |     |                        |      |
-|                                                                                 |                    |            |      |     |                        |      |
-| 注意：                                                                          |                    |            |      |     |                        |      |
-| 1、红色字体为模块底座，用底座的话，就可以避免将模块焊死，这样模块还能重复利用。 |                    |            |      |     |                        |      |
-| 2、模块要注意一下引脚的排列顺序对不对的上。                                     |                    |            |      |     |                        |      |
-| 3、没有下载器的要买个下载器，搜“ST-LINK”；还有串口调试要用到 CH340。            |                    |            |      |     |                        |      |
+注册并登录 [OneNET - 中国移动物联网开放平台](https://open.iot.10086.cn/)。
 
-压缩包是原理图和 PCB，可以用嘉立创 EDA 导入查看，然后导出 Gerber 文件，去嘉立创下单助手下单 PCB。
+进入[平台概览 - 物联网平台](https://open.iot.10086.cn/console/summary)
 
-连接好 pcb 和物料后，连接到 st-Link，通过 Keil uVision 软件烧录 stm32_hardware 下的内容。注意要根据实际情况修改 wifi 和设备信息
+点击[产品开发 - 物联网平台](https://open.iot.10086.cn/console/product/own)，点击右侧创建产品，依照实际情况设置地理位置、属性等。
 
-### 环境要求
+点击[产品开发详情 - 物联网平台](https://open.iot.10086.cn/console/product/lR2YZECFrm/model)，为产品添加对应子属性。以本项目为例，需要添加以下3个属性：![image-20250817100202501](https://raw.githubusercontent.com/TJUEZ/picGO9/master/image-20250817100202501.png)
 
-- Node.js 16.0+
-- 微信开发者工具
-- STM32 开发环境
-- OneNet 平台账号
+
+
+### STM32硬件部分：
+
+#### 硬件
+
+| ID   | Name（电商平台搜） | Designator | 数量 | 模块对应底座 | 数量 |
+| ---- | ------------------ | ---------- | ---- | ------------ | ---- |
+| 1    | 弯头排针           | J1         | 1    |              |      |
+| 2    | STM32C8T6 最小系统 | U1         | 1    | 排母 1×20P   | 2    |
+| 3    | 0.96OLED IIC       | U2         | 1    | 排母 1×4P    | 1    |
+| 4    | DHT11              | U3         | 1    | 排母 1×3P    | 1    |
+| 5    | 按键 4P 6×6×5 直插 | U4         | 1    |              |      |
+| 6    | ESP8266-01S        | WIFI1      | 1    | 排母 2×4P    | 1    |
+
+> **注意：**  
+> 1. 红色字体为模块底座，用底座可避免将模块焊死，方便重复利用。  
+> 2. 模块要注意引脚排列顺序是否对应。  
+> 3. 没有下载器的需另购 **ST-LINK**；串口调试还需 **CH340**。
+
+压缩包是原理图和 PCB，可以用嘉立创 EDA 导入查看，然后导出 Gerber 文件，去嘉立创下单助手下单 PCB。正确连接后如下所示：<img src="https://raw.githubusercontent.com/TJUEZ/picGO9/master/1bb4bf6007ee34b7d57e21e3f4aa242e.jpg" alt="1bb4bf6007ee34b7d57e21e3f4aa242e" style="zoom: 25%;" />
+
+连接好 pcb 和物料后，连接到 st-Link，通过 Keil uVision 软件烧录 stm32_hardware 下的内容。
+
+#### 烧录扩展程序
+
+在[stm32_hardware](https://gitlab.eduxiji.net/T202510056996244/project2721707-303809/-/tree/master/stm32_hardware)中，包含了完整的适配上述硬件的控制程序。注意要根据实际情况修改 wifi 和设备信息:
+
+![image-20250817101711996](https://raw.githubusercontent.com/TJUEZ/picGO9/master/image-20250817101711996.png)
+
+设备ID秘钥、设备名称在刚刚的[产品开发 - 物联网平台](https://open.iot.10086.cn/console/product/own)点击对应产品即可查看。
+
+
+
+![image-20250817101830400](https://raw.githubusercontent.com/TJUEZ/picGO9/master/image-20250817101830400.png)
+
+分别填写wifi名称和wifi密码，注意需要使用2.4G频段。
+
+另外，还需要在[访问权限-OneNET用户中心](https://open.iot.10086.cn/account/access)里获取用户秘钥，记为Accesskey，下文控制软件中需要使用。
+
+在修改完成后，保持链接状态下，通过通过 Keil uVision 软件烧录 stm32_hardware 下的内容至stm32硬件。此时可以点击按钮，观察开关状态灯是否有变化。
+
+### 控制软件
 
 ### 安装步骤
 
 1. **克隆项目**
 
    ```bash
-   git clone [repository-url]
-   cd ezHome
+   git clone https://gitlab.eduxiji.net/T202510056996244/project2721707-303809
    ```
 
 2. **安装依赖**
@@ -108,30 +89,101 @@ ezHome 是一个创新的多模态智能家居控制系统，支持语音、手�
    npm install
    ```
 
-3. **配置 OneNet 平台**
+#### WEB应用：浏览器
 
-   - 在 OneNet 平台创建产品和设备
-   - 获取产品 ID、设备 ID 和 API Key
-   - 更新配置文件中的认证信息
+配置项目：在main.js 文件下根据用户秘钥、用户id、设备名词等信息修改对应内容：
 
-4. **启动 web 端开发服务器**
+```json
+// ./web-control/main.js
 
-   ```bash
-   cd .\smart-iot-app\
-   python -m http.server 8000
+const ONENET_CONFIG = {
 
+ author_key:
+
+  "D4U7t6qEjIknhY1Uqmi-----------------------2DTP+U8VNcoxKQUUt3",
+
+ version: "2022-05-01",
+
+ user_id: "460597",
+
+ product_id: "lR2YZECFrm",
+
+ device_name: "d1",
+
+};
+```
+
+在项目根目录文件夹下执行：
+
+```bash
+cd .\web-control\
+python -m http.server 8000
+```
+
+在浏览器上访问：http://localhost:8000/即可看到控制界面。 按需授予麦克风权限和摄像头权限即可。
+
+<img src="https://raw.githubusercontent.com/TJUEZ/picGO9/master/image-20250817103704343.png" alt="image-20250817103704343" style="zoom:50%;" />
+
+基于此，可以考虑使用软路由形式，将web应用部署在路由器上，局域网内设备（手机、电脑）都可以使用以进行家电控制。
+
+#### 微信小程序配置
+
+1. **开发者工具**：下载并打开微信开发者工具，登录[微信公众平台](https://mp.weixin.qq.com/)配置 AppID，然后打开wxuniapp-control文件夹。
+
+2. 在./pages/index.index.js中，修改配置信息，秘钥同上文用户秘钥：
+
+   ```js
+    onLoad: function onLoad() {
+       var params = {
+         author_key: 'D4U7t6qEjIknhY1Uqmi-----------------------2DTP+U8VNcoxKQUUt3',
+         version: '2022-05-01',
+         user_id: '460597'
+       };
+       this.token = createCommonToken(params);
+     },
    ```
 
-### 项目结构
+   
+
+3. 在详情界面中，将https://iot-api.heclouds.com添加到request合法域名。
+
+![image-20250817105448141](https://raw.githubusercontent.com/TJUEZ/picGO9/master/image-20250817105448141.png)
+
+   
+
+   点击编译，可预览效果。点击真机调试并扫码，即可在手机上运行。
+
+<img src="https://raw.githubusercontent.com/TJUEZ/picGO9/master/image-20250817110139341.png" alt="image-20250817110139341" style="zoom: 33%;" />
+
+**注意：由于个人开发者的认证问题，手势识别与动作识别功能暂不可用。微信小程序目前只有动作识别的功能，即摇一摇进行设备状态的切换！！**
+
+#### uniapp
+
+uniapp运行与微信小程序运行大同小异，区别在于把微信开发者平台变为了HbuilderX，在此不再赘述。另外本项目中uniapp源自他人项目，并没有实现多模态控制功能。
+
+#### 手环
+
+**受限于手环硬件通信功能和其他权限原因，手环控制软件目前只是一个空壳，只具备模拟功能实现，不能控制实际STM32硬件。**但仍可运行，期待后续开发。
+
+根据说明文档，下载配置开发环境[使用 AIoT-IDE 来开发 JS 应用 | Xiaomi Vela JS 应用开发文档](https://iot.mi.com/vela/quickapp/zh/guide/start/use-ide.html)
+
+打开AIoT，打开miband9pro-control文件夹，AIoT内置详细的运行指南：
+
+![image-20250817110828768](C:\Users\12898\AppData\Roaming\Typora\typora-user-images\image-20250817110828768.png)
+
+   即可预览项目效果
+
+## 项目结构
+
+
 
 ```
 ezHome/
-├── wx-miniapp/          # 微信小程序
-├── smart-iot-app/       # Web应用
-├── 9pro-controller/     # 小米穿戴应用
+├── wxuniapp-control/          # 微信小程序
+├── web-control/       # Web应用
+├── miband9pro-control/     # 小米穿戴应用
 ├── stm32_hardware/      # STM32硬件代码
-├── uniapp-stm32/        # UniApp跨端应用
-└── docs/                # 技术文档
+├── uniapp-control/        # UniApp跨端应用
 ```
 
 ## 系统架构
@@ -154,13 +206,13 @@ graph TB
     style E fill:#e8f5e8
 ```
 
-**用户交互层**：提供微信小程序、小米穿戴设备和 Web 应用三种访问方式，确保用户可以在不同场景下便捷地控制智能家居设备。
+**用户交互层**：提供多端控制软件，确保用户可以在不同场景下便捷地控制智能家居设备。
 
-**多模态识别层**：集成语音识别、手势识别和动作识别三种输入方式，通过机器学习算法将用户的自然行为转换为控制指令。
+**多模态识别层**：集成语音识别、手势识别和动作识别三种输入方式，通过模型识别将用户的行为转换为控制指令。
 
 **智能控制层**：核心的 SmartControlManager 负责处理多种输入的优先级管理、冲突解决和命令执行，确保系统响应的准确性和一致性。
 
-**通信协议层**：基于 OneNet 平台的 MQTT 协议实现设备间的实时通信，支持 WebSocket 连接以提供低延迟的交互体验。
+**通信协议层**：基于 OneNet 平台的 MQTT 协议实现设备间的实时通信。
 
 **设备控制层**：STM32 微控制器作为硬件核心，控制各种传感器和执行器，实现对实际家居设备的精确控制。
 
@@ -188,7 +240,7 @@ graph LR
 
 ### 多模态智能控制
 
-SmartControlManager 是系统的智能大脑，协调处理来自不同输入方式的控制指令：
+SmartControlManager 是系统的控制核心，协调处理来自不同输入方式的控制指令：
 
 ```mermaid
 graph LR
@@ -219,163 +271,12 @@ graph LR
 
 **心跳保活**：定期发送心跳包维持连接状态，及时发现和处理网络异常。
 
-## 使用指南
-
-### 语音控制
-
-支持自然语言指令，如：
-
-- "打开客厅的灯"
-- "把空调温度调到 26 度"
-- "关闭所有设备"
-
-**使用方法**：
-
-1. 在应用中点击语音按钮或说出唤醒词
-2. 清晰地说出控制指令
-3. 系统会显示识别结果并执行相应操作
-
-### 手势控制
-
-支持常见手势指令：
-
-- 👍 竖起拇指：开启设备
-- 👎 拇指向下：关闭设备
-- ✋ 张开手掌：暂停当前操作
-- 👌 OK 手势：确认操作
-
-**使用方法**：
-
-1. 确保摄像头能清晰捕捉到手部
-2. 在光线充足的环境下使用
-3. 手势动作要清晰、标准
-
-### 动作控制
-
-支持设备运动感应：
-
-- 摇晃设备：切换设备状态
-- 倾斜设备：调节亮度/音量
-- 轻拍设备：快速控制
-
-**使用方法**：
-
-1. 确保设备的陀螺仪和加速度计正常工作
-2. 动作要明显，避免误触发
-3. 可在设置中调整动作敏感度
-
-## 配置说明
-
-### OneNet 平台配置
-
-1. **创建产品**：
-
-   - 登录 OneNet 平台
-   - 创建新产品，选择 MQTT 协议
-   - 记录产品 ID
-
-2. **添加设备**：
-
-   - 在产品下添加设备
-   - 获取设备 ID 和 API Key
-   - 配置设备权限
-
-3. **更新配置文件**：
-   ```javascript
-   // wx-miniapp/miniprogram/config/onenet-config.js
-   export const ONENET_CONFIG = {
-     productId: 'your-product-id',
-     deviceId: 'your-device-id',
-     apiKey: 'your-api-key',
-   };
-   ```
-
-### 微信小程序配置
-
-1. **开发者工具**：
-
-   - 下载微信开发者工具
-   - 导入 wx-miniapp 目录
-   - 配置 AppID
-
-2. **权限设置**：
-   ```json
-   {
-     "permission": {
-       "scope.record": {
-         "desc": "用于语音控制功能"
-       },
-       "scope.camera": {
-         "desc": "用于手势识别功能"
-       }
-     }
-   }
-   ```
-
-### 性能优化建议
-
-- **内存管理**：定期清理未使用的缓存数据
-- **网络优化**：使用连接池和请求合并
-- **电池优化**：在低电量时自动降低识别频率
-- **响应优化**：预加载常用模型和资源
-
-## 开发指南
-
-### 添加新设备
-
-1. **STM32 端**：
-
-   ```c
-   // 在设备控制函数中添加新设备
-   void handleDeviceControl(char* command) {
-     if (strcmp(command, "NEW_DEVICE_ON") == 0) {
-       // 控制新设备开启
-       digitalWrite(NEW_DEVICE_PIN, HIGH);
-     }
-   }
-   ```
-
-2. **应用端**：
-   ```javascript
-   // 在命令映射中添加新设备
-   const DEVICE_COMMANDS = {
-     新设备: {
-       on: 'NEW_DEVICE_ON',
-       off: 'NEW_DEVICE_OFF',
-     },
-   };
-   ```
-
-### 自定义识别模型
-
-1. **语音识别**：
-
-   - 收集特定词汇的语音样本
-   - 训练自定义语音模型
-   - 集成到语音识别服务中
-
-2. **手势识别**：
-   - 定义新的手势动作
-   - 收集手势图像数据
-   - 训练手势分类模型
-
-### 调试工具
-
-系统提供了完整的调试工具集：
-
-- **性能监控**：实时监控 CPU、内存和网络使用情况
-- **日志系统**：分级日志记录，便于问题排查
-- **测试工具**：自动化测试脚本，验证功能正确性
-
 ## 常见问题
 
 ### 连接问题
 
 **Q: 设备无法连接到 OneNet 平台？**
 A: 检查网络连接、API Key 配置和设备权限设置。
-
-**Q: MQTT 连接频繁断开？**
-A: 调整心跳间隔，检查网络稳定性，启用自动重连机制。
 
 ### 识别问题
 
@@ -396,50 +297,43 @@ A: 清理缓存，关闭不必要的后台进程，优化网络连接。
 **Q: 电池消耗过快？**
 A: 启用省电模式，降低识别频率，优化后台任务。
 
-## 开源贡献
-
-### 我们的贡献
-
-在开发过程中，我们向开源社区贡献了以下内容：
-
-- **OneNet 认证解决方案**：完整的微信小程序环境下 OneNet 平台认证实现
-- **多模态交互管理器**：智能优先级管理和冲突解决的完整实现
-- **MQTT 性能优化实践**：轻量化客户端和离线消息处理机制
-- **边缘 ML 模型压缩工具**：适用于资源受限设备的模型优化方案
-- **跨端状态同步机制**：多平台数据一致性保证的实现方案
-
-### 技术文档贡献
-
-- [OneNet 平台认证问题修复报告](wx-miniapp/AUTHENTICATION_FIX_REPORT.md)
-- [语音控制功能实现总结](wx-miniapp/VOICE_CONTROL_IMPLEMENTATION.md)
-- [跨端应用迁移完成报告](wx-miniapp/MIGRATION_COMPLETION_REPORT.md)
-- [部署指南与故障排除](wx-miniapp/DEPLOYMENT_GUIDE.md)
-
 ## 参考资料与开源项目
+
+### 已有实践
+
+[雷总，看看我做的！小米手环还能这么玩！_哔哩哔哩_bilibili](https://www.bilibili.com/video/BV14tkgYXEBF/?spm_id_from=333.337.search-card.all.click)
+
+[【已开源】AI小智 Moss版，感谢虾哥开源服务器。实现 视觉识别、 IOT设备控制、MCP电脑控制。](https://www.bilibili.com/video/BV1TpTNzbE3u/?spm_id_from=333.999.0.0)
+
+[STM32HAL库物联网项目](https://www.bilibili.com/video/BV19qKizsEw4/)
+
+### 本项目贡献
+
+添加多模态识别控制功能；
+
+将控制软件迁移至多个终端；
 
 ### 官方文档与平台
 
 - **OneNet 物联网平台**
-
   - [OneNet 官方文档](https://open.iot.10086.cn/)
   - [MQTT 设备开发指南](https://open.iot.10086.cn/doc/mqtt/book/device-develop/mqtt-c-demo.html)
   - [OneNet API 文档](https://open.iot.10086.cn/doc/api/cmiot/)
   - [设备认证与 Token 生成](https://open.iot.10086.cn/doc/mqtt/book/manual/auth.html)
-
+  
 - **微信小程序开发**
   - [微信小程序官方文档](https://developers.weixin.qq.com/miniprogram/dev/framework/)
   - [小程序 API 参考](https://developers.weixin.qq.com/miniprogram/dev/api/)
   - [小程序录音管理器](https://developers.weixin.qq.com/miniprogram/dev/api/media/recorder/RecorderManager.html)
   - [小程序摄像头组件](https://developers.weixin.qq.com/miniprogram/dev/component/camera.html)
 
-### 核心技术栈
+#### 开源技术
 
 - **前端框架**
-
   - [Vue.js 3](https://vuejs.org/) - 渐进式 JavaScript 框架
   - [UniApp](https://uniapp.dcloud.net.cn/) - 跨端应用开发框架
   - [DCloud 组件库](https://github.com/dcloudio/uni-app) - UniApp 官方组件
-
+  
 - **物联网通信**
 
   - [MQTT.js](https://github.com/mqttjs/MQTT.js) - JavaScript MQTT 客户端
@@ -451,14 +345,6 @@ A: 启用省电模式，降低识别频率，优化后台任务。
   - [ONNX Runtime](https://onnxruntime.ai/) - 跨平台推理引擎
   - [MediaPipe](https://mediapipe.dev/) - 多媒体机器学习框架
   - [Web Speech API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API) - 浏览器语音识别
-
-### 加密与安全
-
-- **加密算法实现**
-  - [Node.js Crypto](https://nodejs.org/api/crypto.html) - Node.js 内置加密模块
-  - [Web Crypto API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Crypto_API) - 浏览器加密 API
-  - [crypto-js](https://github.com/brix/crypto-js) - JavaScript 加密库
-  - [HMAC-SHA1 算法标准](https://tools.ietf.org/html/rfc2104) - RFC 2104 规范
 
 ### 硬件开发
 
@@ -475,64 +361,24 @@ A: 启用省电模式，降低识别频率，优化后台任务。
   - [Home Assistant](https://github.com/home-assistant/core) - 开源智能家居平台
   - [OpenHAB](https://github.com/openhab/openhab-core) - 智能家居集成平台
   - [Matter Protocol](https://github.com/project-chip/connectedhomeip) - 智能家居互联标准
-
 - **多模态交互**
   - [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) - 模型上下文协议
   - [Multimodal Deep Learning](https://github.com/pliang279/awesome-multimodal-ml) - 多模态机器学习资源
   - [OpenAI Whisper](https://github.com/openai/whisper) - 语音识别模型
 
-### 开发工具与测试
+### 项目评价
 
-- **开发环境**
-
-  - [Visual Studio Code](https://code.visualstudio.com/) - 代码编辑器
-  - [微信开发者工具](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html) - 小程序开发 IDE
-  - [Node.js](https://nodejs.org/) - JavaScript 运行时
-  - [Git](https://git-scm.com/) - 版本控制系统
-
-- **测试与调试**
-  - [Postman](https://www.postman.com/) - API 测试工具
-  - [MQTT Explorer](https://github.com/thomasnordquist/MQTT-Explorer) - MQTT 调试工具
-  - [Chrome DevTools](https://developer.chrome.com/docs/devtools/) - 浏览器调试工具
-
-### 项目特定参考
-
-- **认证机制实现**
-
-  - 参考项目内 `uniapp-stm32/key.js` 的正确 HMAC-SHA1 实现
-  - 基于 OneNet 平台官方认证规范进行多层级适配
-  - 解决微信小程序环境下的加密算法兼容性问题
-
-- **多模态融合算法**
-
-  - 借鉴 HomeAssistant 的设备抽象和事件驱动架构
-  - 参考 MCP 协议的上下文感知机制
-  - 实现智能优先级管理和冲突解决策略
-
-- **性能优化策略**
-  - 参考 TensorFlow Lite 的模型压缩技术
-  - 借鉴 MQTT.js 的轻量化通信实现
-  - 采用分层缓存和资源管理最佳实践
+一个拙劣、幽默、入门级别的玩具项目
 
 ### 致谢
 
 特别感谢以下开源项目和社区：
 
 - OneNet 物联网平台提供的技术支持和文档
-- 微信小程序开发团队的技术指导
+- B站活力倍出的最新项目实践
 - Vue.js 和 UniApp 社区的开源贡献
 - TensorFlow 和 ONNX 社区的 AI 技术支持
 - MQTT 协议和相关开源实现的技术参考
-
-## 许可证
-
-本项目采用 MIT 许可证，详见 LICENSE 文件。
-
-## 联系我们
-
-- 项目主页：[GitHub Repository]
-- 技术支持：[support@ezhome.com]
-- 开发团队：天津大学智能与计算学部
 
 ---
 
